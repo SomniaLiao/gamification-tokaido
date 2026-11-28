@@ -298,6 +298,11 @@ html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
 
 /* 已被占用：在圓點右上角放該組的圓章 */
 .stop-seal { position: absolute; top: -0.5rem; right: -0.6rem; font-size: 0.75rem; }
+/* 雙點的落腳地：圓章放在分支的另一側，避免被分支圓點蓋住（D-105） */
+.stop-seal.is-below { top: auto; bottom: -0.5rem; }
+/* 停在分支圓點的組：分支圓點本身換成該組的圓章 */
+.stop-branch.is-occupied::before { display: none; }
+.stop-branch .team-seal { font-size: 0.75rem; }
 
 /* 旅館：宿場印章 */
 .stop-inn .stop-dot { border: 0; background: transparent; }
