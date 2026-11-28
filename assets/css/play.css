@@ -1,0 +1,201 @@
+/* 計分頁 play.html：手機直式為主，寬度 360px 起，不使用左側欄（規格書第 4.3 節）。 */
+
+body[data-page="play"] { font-size: 1rem; line-height: 1.7; }
+
+.app {
+  max-width: 30rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: 5.5rem; /* 讓出最下方的選單列 */
+}
+
+/* ---------- 頁首：房間碼、組別、角色、錢幣、分數、段（第 4.3 節） ---------- */
+.play-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 0.5rem 0.75rem 0.4rem;
+  border-bottom: 1px solid var(--c-rikyu);
+  background: var(--c-hakuji);
+}
+.play-head-row { display: flex; gap: 0.5rem 0.75rem; align-items: center; justify-content: space-between; min-height: 44px; }
+.play-head-row + .play-head-row { margin-top: 0.15rem; }
+.play-room { color: var(--c-kurotsurubami); font-size: 0.875rem; white-space: nowrap; }
+.play-room b { color: var(--c-tetsukon); font-family: var(--font-code); letter-spacing: 0.08em; }
+.play-team { display: inline-flex; flex: 1 1 auto; gap: 0.5rem; align-items: center; min-width: 0; font-weight: 700; line-height: 1.3; }
+.play-team .team-seal { font-size: 1.05rem; }
+/* 組名在雙語時上下兩行，日語較小 */
+.play-team-name { white-space: nowrap; }
+html[data-lang-mode="both"] .play-team-name .t-ja { font-size: 0.8125rem; font-weight: 400; }
+.play-role { flex: none; padding: 0.15rem 0.6rem; border: 1px solid var(--c-rikyu); border-radius: 8px; font-size: 0.75rem; line-height: 1.35; white-space: nowrap; }
+html[data-lang-mode="both"] .play-role .t-ja { margin-top: 0; }
+
+.play-stats { display: flex; gap: 0.9rem; align-items: baseline; }
+.stat { display: inline-flex; gap: 0.25rem; align-items: baseline; white-space: nowrap; }
+.stat-value { color: var(--c-tetsukon); font-size: 1.375rem; font-weight: 700; line-height: 1; }
+.stat-unit { color: var(--c-kurotsurubami); font-size: 0.8125rem; }
+.play-tools { display: flex; gap: 0.25rem; }
+/* 頁首的小按鈕：音效、語言（〔文〕） */
+.tool-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 6px;
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html[data-lang-mode="both"] .tool-btn .t-ja { margin-top: 0; color: inherit; }
+.tool-btn[aria-pressed="false"] { color: var(--c-kurotsurubami); }
+
+/* ---------- 提示列（第 10.6.1 節第三點、10.11 節） ---------- */
+.hint-bar {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.9rem;
+  border-bottom: 1px solid var(--c-rikyu);
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+}
+/* 輪到本組：鉄紺底與生成り字，▶ 為山吹色（D-100）。顏色之外另有文字與 ▶，不只靠顏色 */
+.hint-bar.is-turn {
+  border-bottom-color: var(--c-tetsukon);
+  background: var(--c-tetsukon);
+  color: var(--c-kinari);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.hint-bar.is-turn .hint-mark { color: var(--c-yamabuki); }
+html[data-lang-mode="both"] .hint-bar.is-turn .t-ja { color: var(--c-kinari); }
+.hint-bar.is-turn :focus-visible { outline-color: var(--c-kinari); }
+.hint-count { margin-left: auto; font-size: 1.5rem; font-weight: 700; }
+
+/* 不能點的原因（第 8.3 節第八點） */
+.route-reason { margin: 0.25rem 0.9rem 0; padding: 0.5rem 0.75rem; border-left: 4px solid var(--c-kokihi); background: var(--c-hakuji); font-size: 0.9375rem; }
+
+/* ---------- 行動卡（第 10.6.2 節） ---------- */
+.card {
+  margin: 0.9rem 0.75rem 0;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 12px;
+  background: var(--c-hakuji);
+}
+.card-head { display: flex; gap: 0.75rem; align-items: center; padding: 0.9rem 1rem 0.5rem; }
+.card-head .stop-dot { width: 2.5rem; height: 2.5rem; flex: none; }
+.card-title { margin: 0; color: var(--c-tetsukon); font-size: 1.25rem; line-height: 1.3; }
+.card-title small { display: block; color: var(--c-kurotsurubami); font-family: var(--font-code); font-size: 0.75rem; font-weight: 400; }
+.card-body { padding: 0 1rem 0.75rem; }
+.card-label { margin-top: 0.75rem; color: var(--c-kurotsurubami); font-size: 0.8125rem; font-weight: 700; }
+html[data-lang-mode="both"] .card-label .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .card-label .t-ja { color: inherit; }
+.card-phrase { margin-top: 0.25rem; padding: 0.4rem 0.75rem; border-left: 3px solid var(--c-shu); background: var(--c-gofun); }
+.card-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-top: 1px solid var(--c-rikyu); }
+.card-total { width: 100%; font-weight: 700; }
+.card-missing { width: 100%; color: var(--c-kokihi); font-size: 0.875rem; }
+.card-sync { padding: 0.35rem 1rem; border-bottom: 1px dashed var(--c-rikyu); color: var(--c-kurotsurubami); font-size: 0.8125rem; }
+
+/* 選項（溫泉的分數、捐獻枚數、関所的兩個選項等）：大的選擇鈕 */
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.choice { position: relative; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice > span {
+  display: grid;
+  place-items: center;
+  min-width: 3.5rem;
+  min-height: 44px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 8px;
+  background: var(--c-gofun);
+  line-height: 1.3;
+  text-align: center;
+}
+.choice input:checked + span { border: 2px solid var(--c-tetsukon); background: var(--c-tetsukon); color: var(--c-kinari); font-weight: 700; }
+html[data-lang-mode="both"] .choice input:checked + span .t-ja { color: inherit; }
+.choice input:focus-visible + span { outline: 2px solid var(--c-ai); outline-offset: 2px; }
+.choice input:disabled + span { border-style: dashed; color: var(--c-kurotsurubami); }
+/* 関所：並列的兩個選項（醒目並列）佔滿寬度 */
+.choices-gate .choice { flex: 1 1 0; }
+
+/* 村莊的類別預覽表（第 10.6.3 節） */
+.preview { width: 100%; margin-top: 0.4rem; border-collapse: collapse; background: var(--c-gofun); font-size: 0.9375rem; }
+.preview th,
+.preview td { padding: 0.45rem 0.6rem; border: 1px solid var(--c-rikyu); text-align: left; }
+.preview th { background: var(--c-neri); font-size: 0.8125rem; }
+.preview td.num { text-align: right; white-space: nowrap; }
+.gain { color: var(--c-chitose); font-weight: 700; }
+.preview-note { margin-top: 0.4rem; font-size: 0.875rem; }
+
+/* ---------- 得分（第 10.6.4 節） ---------- */
+.score-pop { display: flex; gap: 0.75rem; align-items: center; margin: 0.9rem 0.75rem 0; padding: 0.75rem 1rem; border-radius: 12px; background: var(--c-gofun); border: 1px solid var(--c-chitose); }
+.score-pop-value { color: var(--c-chitose); font-size: 2rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.score-pop-check { margin-left: auto; font-size: 0.875rem; }
+
+/* 概念標籤：右側滑入一行（D-48） */
+.concept-tag {
+  position: fixed;
+  right: 0.75rem;
+  bottom: 5.5rem;
+  z-index: 30;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--c-tetsukon);
+  border-radius: 8px 0 0 8px;
+  border-right: 4px solid var(--c-shu);
+  background: var(--c-gofun);
+  color: var(--c-tetsukon);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgb(23 24 75 / 0.15);
+}
+
+/* ---------- 旅館小整理（第 10.7 節） ---------- */
+.inn-sum { position: relative; margin: 1.25rem 0.75rem 0; padding: 1rem 1rem 0.75rem 1rem; border: 1px solid var(--c-shu); border-radius: 12px; background: var(--c-gofun); }
+.inn-sum .stamp { position: absolute; top: -1.1rem; right: 0.9rem; background: var(--c-gofun); }
+.inn-sum-title { margin: 0 4rem 0.5rem 0; color: var(--c-tetsukon); font-size: 1.125rem; }
+.inn-sum-row { padding: 0.6rem 0; border-top: 1px solid var(--c-neri); }
+.inn-sum-row:first-of-type { border-top: 0; }
+.concept-line { display: flex; gap: 0.5rem; align-items: baseline; }
+.concept-line .muted { color: var(--c-kurotsurubami); font-size: 0.875rem; }
+
+/* ---------- 最下方的選單列 ---------- */
+.menu-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--c-rikyu);
+  background: var(--c-hakuji);
+}
+.menu-bar .btn { flex: 1 1 0; max-width: 14rem; }
+
+/* 選組的五色圓章（第 10.1 節） */
+.team-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.team-pick button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 10px;
+  background: var(--c-gofun);
+  text-align: left;
+  cursor: pointer;
+}
+.team-pick .team-seal { font-size: 1.1rem; }
+.team-pick small { display: block; color: var(--c-kurotsurubami); font-size: 0.75rem; line-height: 1.35; }

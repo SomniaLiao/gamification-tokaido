@@ -1,0 +1,318 @@
+/* 色票、字型、雙語與四頁共用的元件（規格書第 5、6 節）。
+   各頁的版面在 guide.css、play.css、host.css。 */
+
+/* ---------- 色票（規格書第 5.1、5.2 節） ---------- */
+:root {
+  --c-gofun: #FFFFFC;        /* 胡粉　頁面與內容區的背景 */
+  --c-hakuji: #F8FBF8;       /* 白磁　說明頁左側欄、計分頁的卡片 */
+  --c-neri: #EDE4CD;         /* 練色　註記框、表頭 */
+  --c-binroji: #433D3C;      /* 檳榔子染　正文 */
+  --c-kurotsurubami: #544A47;/* 黒橡　次要文字 */
+  --c-matsuba: #42602D;      /* 松葉色　雙語模式的日語行 */
+  --c-tetsukon: #17184B;     /* 鉄紺　標題、深色區 */
+  --c-kinari: #FBFAF5;       /* 生成り色　深色區上的文字 */
+  --c-ai: #165E83;           /* 藍色　連結、聚焦外框 */
+  --c-kokihi: #C9171E;       /* 深緋　提醒、錯誤、需要協助 */
+  --c-chitose: #316745;      /* 千歳緑　完成、加分 */
+  --c-shu: #EB6101;          /* 朱色　只用於裝飾、印章、24px 以上的粗體 */
+  --c-rikyu: #888E7E;        /* 利休鼠　只用於框線與路線 */
+
+  /* P1-2 新增（D-100）：黃色橫幅與「輪到你們」的強調 */
+  --c-torinoko: #FFF1CF;     /* 鳥の子色　黃色橫幅的底色，正文對比 9.50 */
+  --c-yamabuki: #F8B500;     /* 山吹色　橫幅左側的粗線、深色提示列上的 ▶（對鉄紺 9.14） */
+
+  /* 組別顏色（規格書第 5.2 節）。草色由 #7B8D42 微調，對鉄紺的對比由 4.52 提高到 5.01 */
+  --team-mizu: #A0D8EF;
+  --team-hai: #AFAFB0;
+  --team-midori: #839548;
+  --team-ki: #F8B500;
+  --team-murasaki: #6D2E5B;
+}
+
+/* ---------- 字型（沿用 S01 規格書第 5.3 節） ---------- */
+:root {
+  --font-body-zh: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-body-ja: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Meiryo", sans-serif;
+  --font-head-zh: "Songti TC", "Noto Serif TC", "Microsoft JhengHei", sans-serif;
+  --font-head-ja: "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", "Meiryo", sans-serif;
+  --font-code: ui-monospace, "SFMono-Regular", Consolas, "Noto Sans Mono CJK TC", monospace;
+}
+
+:lang(zh-Hant-TW) { font-family: var(--font-body-zh); }
+:lang(ja) { font-family: var(--font-body-ja); }
+
+/* 標題字型。:lang 會套用到每一個子元素，所以要提高優先度才蓋得過去 */
+.font-head:lang(zh-Hant-TW),
+.font-head :lang(zh-Hant-TW) { font-family: var(--font-head-zh); font-weight: 700; }
+.font-head:lang(ja),
+.font-head :lang(ja) { font-family: var(--font-head-ja); font-weight: 600; }
+:is(code, pre, textarea.code):lang(zh-Hant-TW),
+:is(code, pre, textarea.code):lang(ja) { font-family: var(--font-code); }
+
+/* ---------- 基本元素 ---------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  background: var(--c-gofun);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+p { margin: 0; }
+img, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--c-ai); text-underline-offset: 0.2em; }
+
+:focus-visible { outline: 2px solid var(--c-ai); outline-offset: 2px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 雙語（沿用 S01 規格書第 6.2 節） ---------- */
+/* .t 是一則文字的一種語言。.t-zh 與 .t-ja 成對出現 */
+.t { display: block; }
+html[data-lang-mode="zh"] .t-ja { display: none; }
+html[data-lang-mode="ja"] .t-zh { display: none; }
+/* 雙語時日語行換成松葉色，一眼分得出兩種語言 */
+html[data-lang-mode="both"] .t-ja { color: var(--c-matsuba); margin-top: 0.2em; }
+/* 中日相同的文字只顯示一次 */
+html[data-lang-mode="both"] .t.t-ja.t-same { display: none; }
+
+/* 按鈕等短文字：雙語時排在同一行，以「／」分隔（通用決策第 4 節） */
+.tl .t { display: inline; }
+html[data-lang-mode="both"] .tl .t-ja { margin-top: 0; color: inherit; }
+html[data-lang-mode="both"] .tl .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; }
+
+/* ---------- 跳到主要內容 ---------- */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 50%;
+  z-index: 60;
+  padding: 0.5rem 1.25rem;
+  background: var(--c-tetsukon);
+  color: var(--c-kinari);
+  transform: translate(-50%, -200%);
+}
+.skip-link:focus { transform: translate(-50%, 0); }
+
+/* ---------- 按鈕 ---------- */
+.btn {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--c-ai);
+  border-radius: 6px;
+  background: var(--c-gofun);
+  color: var(--c-ai);
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+}
+.btn:hover { background: var(--c-hakuji); }
+.btn-primary {
+  border-color: var(--c-tetsukon);
+  background: var(--c-tetsukon);
+  color: var(--c-kinari);
+  font-weight: 700;
+}
+.btn-primary:hover { background: #26286A; }
+/* 不能按時以虛線與次要文字色表示，不只靠透明度 */
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--c-rikyu);
+  background: var(--c-hakuji);
+  color: var(--c-kurotsurubami);
+  font-weight: 400;
+  cursor: not-allowed;
+}
+
+/* ---------- 組別圓章（規格書第 5.2 節） ---------- */
+/* 顏色加漢字，顏色不是唯一的辨識線索。胡粉背景上一律加 1.5px 鉄紺外框 */
+.team-seal {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  border: 1.5px solid var(--c-tetsukon);
+  border-radius: 50%;
+  color: var(--c-tetsukon);
+  font-family: var(--font-head-ja);
+  font-weight: 700;
+  line-height: 1;
+}
+.team-seal[data-team="mizu"] { background: var(--team-mizu); }
+.team-seal[data-team="hai"] { background: var(--team-hai); }
+.team-seal[data-team="midori"] { background: var(--team-midori); }
+.team-seal[data-team="ki"] { background: var(--team-ki); }
+.team-seal[data-team="murasaki"] { background: var(--team-murasaki); color: var(--c-gofun); }
+
+.team-name { display: inline-flex; gap: 0.45em; align-items: center; }
+
+/* ---------- 宿場印章：本網站唯一的強烈元素 ---------- */
+/* 朱色雙框的方形印章，略微傾斜，像蓋在紙上 */
+.stamp {
+  display: inline-grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 2px solid var(--c-shu);
+  outline: 1px solid var(--c-shu);
+  outline-offset: -6px;
+  border-radius: 4px;
+  color: var(--c-shu);
+  font-family: var(--font-head-ja);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-4deg);
+}
+
+/* ---------- 橫幅（規格書第 10.11、11.4 節） ---------- */
+.banner {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.75rem 1rem;
+  border-left: 6px solid var(--c-ai);
+  background: var(--c-hakuji);
+  color: var(--c-binroji);
+}
+/* 黃色橫幅：建議換手、預定結束（D-25、D-52、D-100） */
+.banner-warn { border-left-color: var(--c-yamabuki); background: var(--c-torinoko); }
+html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
+.banner-icon { flex: none; font-weight: 700; }
+
+/* ---------- 需要協助、錢幣 0（D-62、D-100） ---------- */
+.flag-help {
+  display: inline-flex;
+  gap: 0.25em;
+  align-items: center;
+  padding: 0 0.5em;
+  border: 1px solid var(--c-kokihi);
+  border-radius: 999px;
+  color: var(--c-kokihi);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.coins-zero { color: var(--c-kokihi); font-weight: 700; }
+
+/* ---------- 路線的圖示（規格書第 5.3 節） ---------- */
+/* 圖示以 SVG 線條繪製，形狀彼此不同，旁邊一律附編號 */
+.loc-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--c-tetsukon);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- 路線圖（規格書第 5.3、10.6.1 節）：計分頁、主控頁、說明頁共用 ---------- */
+.route-wrap { padding: 0.75rem 0 0.5rem; border-bottom: 1px solid var(--c-rikyu); }
+.route-tools { display: flex; justify-content: space-between; align-items: center; padding: 0 0.9rem 0.25rem; }
+.route-seg { color: var(--c-tetsukon); font-weight: 700; }
+.route-scroll { overflow-x: auto; scrollbar-width: thin; scroll-padding: 0 2rem; }
+.route { display: flex; align-items: center; min-width: max-content; padding: 2.5rem 1rem; }
+
+/* 一個位置：主圓點與（雙點時的）分支圓點 */
+.stop { position: relative; display: grid; justify-items: center; width: 4rem; }
+/* 路線：位置之間的利休鼠線 */
+.stop::before {
+  content: "";
+  position: absolute;
+  top: 1.375rem;
+  left: -50%;
+  right: 50%;
+  height: 2px;
+  background: var(--c-rikyu);
+  z-index: -1;
+}
+.stop:first-child::before { display: none; }
+
+.stop-btn {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-binroji);
+  cursor: pointer;
+}
+.stop-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--c-tetsukon);
+  border-radius: 50%;
+  background: var(--c-gofun);
+}
+.stop-id { font-family: var(--font-code); font-size: 0.75rem; line-height: 1.2; }
+/* 可以停：實線外框。不能停：降低透明度與虛線（第 10.6.1 節第二點） */
+.stop-btn[aria-disabled="true"] { opacity: 0.38; cursor: not-allowed; }
+.stop-btn[aria-disabled="true"] .stop-dot { border-style: dashed; border-color: var(--c-rikyu); }
+.stop-btn[aria-pressed="true"] .stop-dot { box-shadow: 0 0 0 3px var(--c-gofun), 0 0 0 5px var(--c-ai); }
+
+/* 分支圓點：較小，畫在主圓點的上方或下方（route.json 的 side） */
+.stop-branch { position: absolute; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.stop-branch.is-up { top: -2.6rem; }
+.stop-branch.is-down { top: 3.1rem; }
+.stop-branch::before { content: ""; width: 1rem; height: 1rem; border: 2px solid var(--c-tetsukon); border-radius: 50%; background: var(--c-gofun); }
+/* 2 或 3 組時不能停：淡色加斜線（第 5.3 節第二點） */
+.stop-branch[aria-disabled="true"] { cursor: not-allowed; }
+.stop-branch[aria-disabled="true"]::before {
+  border-color: var(--c-rikyu);
+  background: repeating-linear-gradient(45deg, var(--c-gofun) 0 2px, var(--c-rikyu) 2px 3px);
+  opacity: 0.6;
+}
+
+/* 已被占用：在圓點右上角放該組的圓章 */
+.stop-seal { position: absolute; top: -0.5rem; right: -0.6rem; font-size: 0.75rem; }
+
+/* 旅館：宿場印章 */
+.stop-inn .stop-dot { border: 0; background: transparent; }
+.stop-inn .stamp { width: 2.75rem; height: 2.75rem; font-size: 1.1rem; background: var(--c-gofun); }
+/* 関所：門形圖示，下方標出通行費 */
+.stop-gate .stop-dot { border-radius: 8px; border-color: var(--c-kokihi); }
+.stop-gate .loc-icon { stroke: var(--c-kokihi); }
+.stop-fee { color: var(--c-kokihi); font-size: 0.75rem; font-weight: 700; }
+
+/* ---------- 減少動態效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  html { scroll-behavior: auto; }
+}

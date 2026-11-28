@@ -1,0 +1,94 @@
+/* 主控頁 host.html：電腦連接投影，1280×720 以上（規格書第 4.4 節）。
+   投影放大：本文 22px，分數 40px 以上（第 5.4 節）。只負責顯示。 */
+
+body[data-page="host"] { font-size: 1.375rem; line-height: 1.55; }
+
+.host { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100vh; min-height: 100dvh; }
+
+/* ---------- 頁首：深色區（鉄紺底、生成り字） ---------- */
+.host-head {
+  display: flex;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 0.6rem 1.5rem;
+  background: var(--c-tetsukon);
+  color: var(--c-kinari);
+}
+.host-head :focus-visible { outline-color: var(--c-kinari); }
+html[data-lang-mode="both"] .host-head .t-ja { color: var(--c-kinari); }
+.host-name { font-size: 1.125rem; font-weight: 700; white-space: nowrap; }
+.host-room { display: inline-flex; gap: 0.5rem; align-items: baseline; }
+.host-room b { font-family: var(--font-code); font-size: 1.75rem; letter-spacing: 0.12em; }
+.host-status { padding: 0.05rem 0.7rem; border: 1px solid var(--c-kinari); border-radius: 999px; font-size: 1rem; }
+.host-clock { margin-left: auto; font-size: 1.125rem; white-space: nowrap; }
+.host-head .tool-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--c-kinari);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-kinari);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+/* ---------- 橫幅 ---------- */
+.host-banners { display: grid; gap: 0.5rem; padding: 0.75rem 1.5rem 0; }
+.host-banners .banner { font-size: 1.25rem; }
+
+/* ---------- 路線（四段全程） ---------- */
+.host-route { padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--c-rikyu); }
+/* 全程分成兩列（第 1、2 段，第 3、4 段），每一格平均分配寬度，投影時不需要捲動 */
+.host-route .route { width: 100%; min-width: 0; padding: 1.9rem 0.25rem 2.3rem; }
+.host-route .route + .route { border-top: 1px dashed var(--c-neri); }
+.host-route .stop { flex: 1 1 0; width: auto; min-width: 0; }
+.host-route .stop::before { top: 0.65rem; }
+.host-route .stop-dot { width: 1.4rem; height: 1.4rem; border-width: 1.5px; }
+.host-route .stop-dot .loc-icon { width: 0.9rem; height: 0.9rem; stroke-width: 2.5; }
+.host-route .stop-inn .stamp { width: 2.1rem; height: 2.1rem; font-size: 0.95rem; }
+.host-route .stop-id { display: none; }
+.host-route .stop-seal { top: -1.55rem; right: auto; left: 50%; margin-left: -0.75rem; font-size: 0.7rem; }
+.host-route .stop-branch { width: 1rem; height: 1rem; margin-left: -0.5rem; }
+.host-route .stop-branch::before { width: 0.65rem; height: 0.65rem; border-width: 1.5px; }
+.host-route .stop-branch.is-up { top: -1.15rem; }
+.host-route .stop-branch.is-down { top: 1.6rem; }
+/* 旅館下方：抵達順序與剩餘份數 */
+.inn-info { position: absolute; top: 2.4rem; left: 50%; width: max-content; transform: translateX(-50%); font-size: 0.8125rem; line-height: 1.3; text-align: center; }
+/* 輪到的組：外框閃動（減少動態效果時只加外框） */
+.is-turn-seal { outline: 3px solid var(--c-ai); outline-offset: 2px; animation: turn-blink 1.2s ease-in-out infinite; }
+@keyframes turn-blink { 50% { outline-color: transparent; } }
+
+/* ---------- 下半部：各組欄位與即時動態 ---------- */
+.host-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 1.5rem; padding: 0.75rem 1.5rem 1rem; }
+.host-section-title { margin: 0 0 0.5rem; color: var(--c-tetsukon); font-size: 1.125rem; }
+html[data-lang-mode="both"] .host-section-title .t { display: inline; margin-right: 0.75em; }
+html[data-lang-mode="both"] .host-section-title .t-ja { color: inherit; }
+
+.bars { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.bar-row { display: grid; grid-template-columns: 9rem 1fr 4.5rem; gap: 0.25rem 0.9rem; align-items: center; }
+.bar-name { font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
+html[data-lang-mode="both"] .bar-name .t-ja { font-size: 0.8em; font-weight: 400; }
+.bar-track { height: 2rem; border: 1px solid var(--c-rikyu); border-radius: 4px; background: var(--c-hakuji); }
+/* 長條使用組別顏色，加鉄紺外框（淺色的組別顏色對胡粉的對比不足） */
+.bar-fill { display: block; height: 100%; border: 1.5px solid var(--c-tetsukon); border-radius: 3px; }
+.bar-fill[data-team="mizu"] { background: var(--team-mizu); }
+.bar-fill[data-team="hai"] { background: var(--team-hai); }
+.bar-fill[data-team="midori"] { background: var(--team-midori); }
+.bar-fill[data-team="ki"] { background: var(--team-ki); }
+.bar-fill[data-team="murasaki"] { background: var(--team-murasaki); }
+.bar-score { color: var(--c-tetsukon); font-size: 2.5rem; font-weight: 700; line-height: 1; text-align: right; }
+.bar-meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; color: var(--c-kurotsurubami); font-size: 0.9375rem; line-height: 1.35; }
+html[data-lang-mode="both"] .bar-meta .t-ja { color: inherit; }
+.bar-meta .is-late { color: var(--c-kokihi); font-weight: 700; }
+
+.feed { margin: 0; padding: 0; list-style: none; }
+.feed li { padding: 0.35rem 0; border-bottom: 1px solid var(--c-neri); font-size: 1.125rem; }
+.feed .feed-small { color: var(--c-kurotsurubami); font-size: 0.9375rem; }
+.feed .feed-concept { margin-left: 0.4em; color: var(--c-tetsukon); font-weight: 700; }
+
+/* 準備中：大的 QR Code（第 11.2 節）。Canvas 邊長至少 360px */
+.qr-panel { display: flex; gap: 2.5rem; align-items: center; padding: 2rem 1.5rem; }
+.qr-panel canvas { width: 360px; height: 360px; background: #FFFFFF; }
