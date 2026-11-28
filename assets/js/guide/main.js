@@ -1,4 +1,5 @@
-// 說明頁 index.html 的進入點（規格書第 4.2 節）。
+// 說明頁 index.html 與教師頁 teacher.html 的進入點（規格書第 4.2 節、D-115）。
+// 兩頁的版面相同，說明頁讀 guide.json，教師頁讀 teacher.json（第 7 章「給教師」）。
 
 import { DEFAULT_SETTINGS, INN_NAME_IDS } from '../game/rules.js';
 import { appendBilingual, createLangSwitch, initLangMode, setPageTitle } from '../i18n.js';
@@ -14,6 +15,7 @@ const LOAD_ERROR = {
 };
 
 const article = document.getElementById('article');
+const isTeacher = document.body.dataset.page === 'teacher';
 
 // 資料的位置。正式為 content/。開發時 tmp/ 中的測試頁以 data-content 指定測試資料的資料夾（tmp/ 不進 repo）
 function contentBase() {
@@ -78,14 +80,14 @@ function parseHash() {
 
 // ---------- 畫面 ----------
 
-function renderHeader(strings, updated) {
+function renderHeader(strings, subtitleText, updated) {
   const head = document.createElement('header');
   head.className = 'page-head';
   const title = document.createElement('h1');
   title.className = 'page-title font-head';
   const subtitle = document.createElement('p');
   subtitle.className = 'page-subtitle';
-  head.append(appendBilingual(title, strings['UI-01']), appendBilingual(subtitle, strings['UI-05']));
+  head.append(appendBilingual(title, strings['UI-01']), appendBilingual(subtitle, subtitleText));
   // 資料更新日期放在頁首（通用決策第 5 節）
   if (typeof updated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(updated)) {
     const date = document.createElement('p');
@@ -114,14 +116,14 @@ function settingVars(strings) {
   };
 }
 
-const chapterNumber = (id) => Number(id.slice(1)); // g3 → 3
-
+// 章的編號依頁面中的順序（第 0 項為開始之前，不加編號）。
+// 第 7 章移到教師頁後，說明頁的設計筆記（g8）成為第 7 章（D-115）
 // 落腳地圖鑑的標題與各章的標題，配置圖的連結文字會用到
 function collectTitles(chapters) {
   const locationTitles = {};
   const chapterTitles = {};
-  for (const chapter of chapters) {
-    chapterTitles[chapter.id] = { number: chapterNumber(chapter.id), title: chapter.title };
+  for (const [index, chapter] of chapters.entries()) {
+    chapterTitles[chapter.id] = { number: index, title: chapter.title };
     for (const block of chapter.blocks) {
       if (block.type === 'location' && block.anchor) locationTitles[block.anchor.replace(/^#/, '')] = block.title;
     }
@@ -131,9 +133,9 @@ function collectTitles(chapters) {
 
 // 目錄由內容產生。第 0 項「開始之前」指向頁面頂端，兼作回到頂端
 function toTocChapters(chapters) {
-  return chapters.map((chapter) => ({
-    id: chapter.id === 'g0' ? article.id : chapter.id,
-    number: chapterNumber(chapter.id),
+  return chapters.map((chapter, index) => ({
+    id: index === 0 ? article.id : chapter.id,
+    number: index,
     title: chapter.title,
     sections: chapter.blocks
       .filter((block) => block.type === 'subheading' && block.hidden !== true)
@@ -161,14 +163,10 @@ async function start() {
     return;
   }
 
-  setPageTitle({
-    zh: `${strings['UI-01'].zh}｜${strings['UI-02'].zh}`,
-    ja: `${strings['UI-01'].ja}｜${strings['UI-02'].ja}`,
-  });
   appendBilingual(document.querySelector('.skip-link'), strings['UI-11']);
 
   const [guide, config, learn, souvenirs, meals, concepts, prompts, route] = await Promise.all([
-    loadOptional(`${base}guide.json`),
+    loadOptional(`${base}${isTeacher ? 'teacher' : 'guide'}.json`),
     loadOptional(`${base}config.json`),
     loadOptional(`${base}learn.json`),
     loadOptional(`${base}souvenirs.json`),
@@ -178,7 +176,13 @@ async function start() {
     loadOptional(`${base}route.json`),
   ]);
 
-  renderHeader(strings, config?.updated);
+  // 頁面名稱：說明頁為 UI-02，教師頁為第 7 章的章名（G7-00）
+  const pageName = isTeacher && guide?.chapters?.[0] ? guide.chapters[0].title : strings['UI-02'];
+  setPageTitle({
+    zh: `${strings['UI-01'].zh}｜${pageName.zh}`,
+    ja: `${strings['UI-01'].ja}｜${pageName.ja}`,
+  });
+  renderHeader(strings, isTeacher ? pageName : strings['UI-05'], config?.updated);
 
   const { id: hashId, hl } = parseHash();
   let tocChapters = [];
@@ -198,15 +202,15 @@ async function start() {
       },
       ...collectTitles(guide.chapters),
     };
-    for (const chapter of guide.chapters) {
-      // 第 0 章「開始之前」沒有章標題，內容接在頁首之後
-      if (chapter.id === 'g0') {
+    for (const [index, chapter] of guide.chapters.entries()) {
+      // 第一章（說明頁的開始之前、教師頁的給教師）沒有章標題，內容接在頁首之後
+      if (index === 0) {
         const intro = document.createElement('div');
         intro.className = 'page-intro';
         intro.append(renderBlocks(chapter.blocks, context));
         article.append(intro);
       } else {
-        const section = renderChapter(chapter, chapterNumber(chapter.id), context);
+        const section = renderChapter(chapter, index, context);
         // 第 4 章開頭註明「實際數值以老師的設定為準」（UI-40，規格書第 4.2 節第三點）
         if (chapter.id === 'g4') {
           const note = appendBilingual(document.createElement('p'), strings['UI-40'], 'span');

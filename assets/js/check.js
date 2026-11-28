@@ -139,7 +139,8 @@ const blockCheckers = {
   copycode: (b, c) => { if (safeInternalPath(b.file) !== 'gas/tokaido.gs') c.add(b.id, 'file', ERROR, '只能是 gas/tokaido.gs'); },
 };
 
-export function checkGuide(guide, file) {
+// expected：這個檔案應有的章（說明頁為 g0 至 g6 與 g8，教師頁為 g7，D-115）
+export function checkGuide(guide, file, expected) {
   const { issues, add } = collector(file);
   const context = { add, links: [], phraseRefs: [] };
   if (!Array.isArray(guide?.chapters)) {
@@ -147,8 +148,9 @@ export function checkGuide(guide, file) {
     return { issues, context };
   }
   const anchors = new Set();
-  guide.chapters.forEach((chapter, index) => {
-    if (chapter.id !== `g${index}`) add(chapter.id, 'id', ERROR, `章的 id 應為 g${index}`);
+  const ids = guide.chapters.map((chapter) => chapter.id);
+  if (ids.join() !== expected.join()) add('chapters', 'id', ERROR, `章應依序為 ${expected.join('、')}`);
+  guide.chapters.forEach((chapter) => {
     anchors.add(chapter.id);
     checkBilingual(chapter.title, chapter.id, 'title', add);
     for (const block of chapter.blocks ?? []) {
@@ -339,6 +341,7 @@ export function checkConfig(config, file) {
 const FILES = {
   ui: 'content/ui.json',
   guide: 'content/guide.json',
+  teacher: 'content/teacher.json',
   route: 'content/route.json',
   souvenirs: 'content/souvenirs.json',
   meals: 'content/meals.json',
@@ -385,10 +388,11 @@ async function runCheckPage() {
 
   if (data.ui) issues.push(...checkUi(data.ui, FILES.ui));
   let phraseRefs = [];
-  if (data.guide) {
-    const result = checkGuide(data.guide, FILES.guide);
+  for (const [key, expected] of [['guide', ['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g8']], ['teacher', ['g7']]]) {
+    if (!data[key]) continue;
+    const result = checkGuide(data[key], FILES[key], expected);
     issues.push(...result.issues);
-    phraseRefs = result.context.phraseRefs;
+    phraseRefs = phraseRefs.concat(result.context.phraseRefs);
   }
   if (data.route) issues.push(...checkRoute(data.route, FILES.route));
   if (data.souvenirs && data.meals) issues.push(...checkCards(data.souvenirs, data.meals, FILES));
