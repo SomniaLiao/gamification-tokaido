@@ -949,3 +949,429 @@ function expireRecorders(code, team) {
 function invalidateRoom(code) {
   CacheService.getScriptCache().removeAll(['status:' + code, 'snap:' + code]);
 }
+
+// ============================================================
+// 十、通訊的進入點（規格書第 9.2 節）
+// ============================================================
+
+// 錯誤代碼與畫面文字的對應見內容稿的 E 編號
+class ApiError extends Error {
+  constructor(code, extra) {
+    super(code);
+    this.code = code;
+    this.extra = extra || null;
+  }
+}
+
+function reply(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** 讀取：GET 的參數只有動作、房間碼、組別、版本號，不含任何憑證（規格書第 9.2 節第一點） */
+function doGet(e) {
+  return handle(e && e.parameter ? e.parameter : {}, GET_ACTIONS);
+}
+
+/**
+ * 寫入與帶有身分字串、裝置代碼的讀取：POST，內容為 JSON 字串。
+ * 前端以 text/plain 送出，不觸發預檢（規格書第 9.2 節第一點）
+ */
+function doPost(e) {
+  let req;
+  try {
+    req = JSON.parse(e && e.postData ? e.postData.contents : '');
+  } catch (err) {
+    return reply({ ok: false, code: 'bad_request' });
+  }
+  if (!req || typeof req !== 'object' || Array.isArray(req)) return reply({ ok: false, code: 'bad_request' });
+  return handle(req, POST_ACTIONS);
+}
+
+function handle(req, actions) {
+  try {
+    const fn = Object.prototype.hasOwnProperty.call(actions, req.a) ? actions[req.a] : null;
+    if (!fn) throw new ApiError('bad_request');
+    return reply({ ok: true, data: fn(req) });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      const res = { ok: false, code: err.code };
+      if (err.extra) res.extra = err.extra;
+      return reply(res);
+    }
+    // 未預期的錯誤只記錄堆疊，不記錄請求內容（請求中可能有身分字串，規格書第 12.2 節第三點）
+    console.error(err && err.stack ? err.stack : String(err));
+    return reply({ ok: false, code: 'error' });
+  }
+}
+
+/** 寫入一律取得鎖，等待上限 10 秒，取不到時回可重試的錯誤 busy（規格書第 9.3 節第九點） */
+function withLock(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new ApiError('busy');
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- 格式檢查（規格書第 7.9 節） ----------
+
+const RE_ROOM = /^[A-HJ-NP-Z2-9]{5}$/;
+const RE_ID22 = /^[A-Za-z0-9_-]{22}$/;   // 紀錄編號、裝置代碼
+const RE_TOKEN = /^[0-9a-f]{64}$/;        // 身分字串：兩個 UUID 去掉連字號
+
+function needRoom(v) {
+  if (typeof v !== 'string' || !RE_ROOM.test(v)) throw new ApiError('bad_request');
+  return v;
+}
+function needTeam(v) {
+  if (typeof v !== 'string' || TEAMS.indexOf(v) < 0) throw new ApiError('bad_request');
+  return v;
+}
+function needDevice(v) {
+  if (typeof v !== 'string' || !RE_ID22.test(v)) throw new ApiError('bad_request');
+  return v;
+}
+function needToken(v) {
+  if (typeof v !== 'string' || !RE_TOKEN.test(v)) throw new ApiError('bad_request');
+  return v;
+}
+
+/** SHA-256 的十六進位字串。身分字串與裝置代碼只保存這個值（規格書第 12.2、12.3 節） */
+function sha256(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); })
+    .join('');
+}
+
+// ============================================================
+// 十一、快取（規格書第 9.4 節）
+// ============================================================
+
+const SIX_HOURS = 6 * 3600;
+const STATUS_SECONDS = 10;
+// CacheService 每個值的上限為 100KB。中文在 UTF-8 中占 3 位元組，所以以字元數的三分之一切段
+const CHUNK = 30000;
+
+function cache() {
+  return CacheService.getScriptCache();
+}
+
+/** 存放可能超過上限的字串：切成多段，主鍵記錄段數 */
+function putLarge(key, text, seconds) {
+  const parts = {};
+  const n = Math.max(1, Math.ceil(text.length / CHUNK));
+  for (let i = 0; i < n; i++) parts[key + ':' + i] = text.slice(i * CHUNK, (i + 1) * CHUNK);
+  parts[key] = String(n);
+  cache().putAll(parts, seconds);
+}
+
+/** 讀出 putLarge 存放的字串，任何一段被清除時回傳 null */
+function getLarge(key) {
+  const head = cache().get(key);
+  if (!head) return null;
+  const n = Number(head);
+  const keys = [];
+  for (let i = 0; i < n; i++) keys.push(key + ':' + i);
+  const parts = cache().getAll(keys);
+  let text = '';
+  for (let i = 0; i < n; i++) {
+    if (typeof parts[keys[i]] !== 'string') return null;
+    text += parts[keys[i]];
+  }
+  return text;
+}
+
+/**
+ * 房間的狀態、設定與問句，快取 10 秒。教師在試算表的修改最多 10 秒生效（D-39）。
+ * 快取過期時重讀「房間」分頁、處理狀態轉換，並重建快照（作廢與隱藏一併重讀，規格書第 9.4 節）
+ */
+function roomStatus(code) {
+  const cached = cache().get('status:' + code);
+  if (cached) return JSON.parse(cached);
+  return withLock(function () {
+    const again = cache().get('status:' + code);
+    if (again) return JSON.parse(again);
+    return refreshRoom(code).status;
+  });
+}
+
+/** 重讀房間、處理狀態轉換、重建快照（呼叫者已經取得鎖） */
+function refreshRoom(code) {
+  const info = applyTransitions(code);
+  if (!info) throw new ApiError('room_not_found');
+  const st = statusFromRow(code, info);
+  cache().put('status:' + code, JSON.stringify(st), STATUS_SECONDS);
+  const snap = rebuildSnapshot(code, st);
+  return { status: st, snap: snap };
+}
+
+/** 由「房間」分頁的一列整理出程式使用的房間資料 */
+function statusFromRow(code, info) {
+  const r = info.values;
+  const c = info.col;
+  const started = r[c['開始時間']] instanceof Date;
+  const locked = String(r[c['反思模式']]).trim();
+  // 反思模式：第一則反思送出前讀「設定」分頁的現值，送出後使用房間鎖定的值（規格書第 9.1.1 節第二點）
+  const reflectMode = locked === '個人' ? 'individual' : locked === '小組' ? 'group' : readSettings(false).reflectMode;
+  const order = String(r[c['出發順序']]).split(',').map(function (s) { return s.trim(); })
+    .filter(function (s) { return TEAMS.indexOf(s) >= 0; });
+  return {
+    code: code,
+    row: info.row,
+    status: info.status,
+    order: order,
+    // 準備中的房間還沒有複製設定，回傳「設定」分頁的現值，讓等待畫面可以先顯示規則
+    settings: started ? info.settings : readSettings(false),
+    prompts: started ? parseJson(r[c['問句']], {}) : {},
+    plannedEnd: toIso(r[c['預定結束時刻']]),
+    reflectStart: toIso(r[c['反思開始時間']]),
+    reflectMode: reflectMode,
+    reflectLocked: !!locked,
+    deadline: info.deadline ? info.deadline.toISOString() : null,
+  };
+}
+
+// ============================================================
+// 十二、快照（規格書第 9.2.2 節）
+// ============================================================
+
+/**
+ * 從試算表重建快照並存入快取。內容與上一份不同時版本號加一。
+ * 快照中的 reflections 含裝置代碼雜湊、teams 含 hasRecorder，只在伺服器內部使用，回應前依請求者篩選
+ */
+function rebuildSnapshot(code, st) {
+  const teamTb = readTable('組別');
+  const recTb = readTable('紀錄');
+  const refTb = readTable('反思');
+  const recorderTb = readTable('記錄員');
+
+  const reconciled = {};
+  const records = [];
+  recTb.rows.forEach(function (r, i) {
+    if (String(r[recTb.col['房間碼']]) !== code) return;
+    const rec = {
+      seq: recTb.rowNumbers[i],  // 試算表中的列號，用於判定抵達的先後（規格書第 8.1 節第三點）
+      id: String(r[recTb.col['紀錄編號']]),
+      team: String(r[recTb.col['組別']]),
+      kind: String(r[recTb.col['種類']]),
+      target: String(r[recTb.col['對象紀錄']]) || null,
+      at: String(r[recTb.col['位置']]),
+      body: parseJson(r[recTb.col['內容']], {}),
+      time: toIso(r[recTb.col['伺服器時間']]),
+      void: r[recTb.col['作廢']] === true,
+    };
+    if (rec.kind === 'reconcile' && !rec.void) reconciled[rec.team] = true;
+    records.push(rec);
+  });
+
+  const recorders = {};
+  recorderTb.rows.forEach(function (r) {
+    if (String(r[recorderTb.col['房間碼']]) === code && String(r[recorderTb.col['狀態']]) === '有效') {
+      recorders[String(r[recorderTb.col['組別']])] = true;
+    }
+  });
+
+  const teams = teamTb.rows
+    .filter(function (r) { return String(r[teamTb.col['房間碼']]) === code && TEAMS.indexOf(String(r[teamTb.col['組別']])) >= 0; })
+    .map(function (r) {
+      const team = String(r[teamTb.col['組別']]);
+      return {
+        team: team,
+        joined: Number(r[teamTb.col['加入順序']]) || 0,
+        locked: Number(r[teamTb.col['交接碼錯誤次數']]) >= CLAIM_LIMIT && r[teamTb.col['解除鎖定']] !== true,
+        reconciled: !!reconciled[team],
+        hasRecorder: !!recorders[team],
+      };
+    })
+    .sort(function (a, b) { return a.joined - b.joined; });
+
+  const reflections = [];
+  refTb.rows.forEach(function (r) {
+    if (String(r[refTb.col['房間碼']]) !== code) return;
+    const team = String(r[refTb.col['組別']]);
+    const dev = String(r[refTb.col['裝置代碼雜湊']]);
+    reflections.push({
+      // 反思的編號：以房間、組別、裝置代碼雜湊產生，封存或刪除其他列後仍然不變（主控頁的翻開紀錄使用）
+      id: sha256(code + '|' + team + '|' + dev).slice(0, 16),
+      team: team,
+      mode: String(r[refTb.col['模式']]) === '個人' ? 'individual' : 'group',
+      dev: dev,
+      text: String(r[refTb.col['內容']]),
+      first: toIso(r[refTb.col['首次送出時間']]),
+      last: toIso(r[refTb.col['最後修改時間']]),
+      edits: Number(r[refTb.col['修改次數']]) || 0,
+      hidden: r[refTb.col['隱藏']] === true,
+    });
+  });
+
+  const room = {
+    code: code,
+    status: st.status,
+    order: st.order,
+    settings: st.settings,
+    prompts: st.prompts,
+    plannedEnd: st.plannedEnd,
+    reflectStart: st.reflectStart,
+    reflectMode: st.reflectMode,
+    deadline: st.deadline,
+  };
+  const content = JSON.stringify({ room: room, teams: teams, records: records, reflections: reflections });
+
+  // 版本號：內容改變時加一。快取被清除時以目前時間（毫秒）產生新值，一定和舊值不同
+  const hash = sha256(content);
+  const c = cache();
+  let rev = Number(c.get('rev:' + code)) || 0;
+  if (!rev) rev = Date.now();
+  else if (c.get('revhash:' + code) !== hash) rev += 1;
+  const meta = {};
+  meta['rev:' + code] = String(rev);
+  meta['revhash:' + code] = hash;
+  c.putAll(meta, SIX_HOURS);
+  putLarge('snap:' + code, JSON.stringify({ rev: rev, content: content }), SIX_HOURS);
+  return { rev: rev, room: room, teams: teams, records: records, reflections: reflections };
+}
+
+/** 讀取快照。快取被清除時從試算表重建 */
+function snapshot(code) {
+  roomStatus(code);
+  const text = getLarge('snap:' + code);
+  if (text) {
+    const s = JSON.parse(text);
+    const body = JSON.parse(s.content);
+    body.rev = s.rev;
+    return body;
+  }
+  return withLock(function () { return refreshRoom(code).snap; });
+}
+
+// ---------- 心跳、草稿 ----------
+
+/**
+ * 記錄員距離上一次聯繫的秒數（各組）。沒有記錄員的組為 null。
+ * 心跳不存在時視為剛聯繫，並寫入現在的時間，避免快取清除後立刻出現接手（規格書第 9.4 節）
+ */
+function idleMap(code, teams) {
+  const keys = teams.map(function (tm) { return 'beat:' + code + ':' + tm.team; });
+  const beats = keys.length ? cache().getAll(keys) : {};
+  const now = Date.now();
+  const out = {};
+  const missing = {};
+  teams.forEach(function (tm, i) {
+    if (!tm.hasRecorder) {
+      out[tm.team] = null;
+      return;
+    }
+    const b = Number(beats[keys[i]]);
+    if (b) out[tm.team] = Math.max(0, Math.round((now - b) / 1000));
+    else {
+      out[tm.team] = 0;
+      missing[keys[i]] = String(now);
+    }
+  });
+  if (Object.keys(missing).length) cache().putAll(missing, SIX_HOURS);
+  return out;
+}
+
+function beat(code, team) {
+  cache().put('beat:' + code + ':' + team, String(Date.now()), SIX_HOURS);
+}
+
+function readDraft(code, team) {
+  const v = cache().get('draft:' + code + ':' + team);
+  return v ? JSON.parse(v) : null;
+}
+
+/** 主控頁用：各組在 10 秒內有無草稿（不回傳草稿內容，D-52） */
+function editingMap(code, teams) {
+  const out = {};
+  const now = Date.now();
+  teams.forEach(function (tm) {
+    const d = readDraft(code, tm.team);
+    if (d && now - Date.parse(d.time) <= 10000) out[tm.team] = true;
+  });
+  return out;
+}
+
+// ============================================================
+// 十三、讀取的動作（規格書第 9.2.1 節）
+// ============================================================
+
+/** 對外的組別資料：加上記錄員的閒置秒數，去掉內部使用的欄位 */
+function publicTeams(code, teams) {
+  const idle = idleMap(code, teams);
+  return teams.map(function (tm) {
+    return { team: tm.team, joined: tm.joined, recorderIdle: idle[tm.team], locked: tm.locked, reconciled: tm.reconciled };
+  });
+}
+
+/** 本組或本裝置的反思（規格書第 9.2.2 節第三點）。deviceHash 只在 POST 帶來裝置代碼時才有 */
+function ownReflection(snap, team, deviceHash) {
+  const mine = snap.reflections.filter(function (r) {
+    if (r.team !== team) return false;
+    if (snap.room.reflectMode === 'individual') return !!deviceHash && r.mode === 'individual' && r.dev === deviceHash;
+    return r.mode === 'group';
+  })[0];
+  return mine ? { text: mine.text, first: mine.first, last: mine.last, edits: mine.edits } : null;
+}
+
+/**
+ * 計分頁的快照（state 與 poll 共用）。版本相同時只回 same、草稿與閒置秒數。
+ * 閒置秒數不改變版本號，但同行者需要它判斷能否接手
+ */
+function stateFor(code, team, rev, deviceHash) {
+  const snap = snapshot(code);
+  const draft = team ? readDraft(code, team) : null;
+  if (rev !== undefined && rev !== null && String(rev) === String(snap.rev)) {
+    return { same: true, rev: snap.rev, draft: draft, idle: idleMap(code, snap.teams) };
+  }
+  return {
+    rev: snap.rev,
+    serverTime: new Date().toISOString(),
+    room: snap.room,
+    teams: publicTeams(code, snap.teams),
+    records: snap.records,
+    draft: draft,
+    reflection: team ? ownReflection(snap, team, deviceHash) : null,
+  };
+}
+
+function actionState(req) {
+  const code = needRoom(req.room);
+  const team = req.team === undefined || req.team === '' ? null : needTeam(req.team);
+  // POST 時可帶裝置代碼，用於比對個人模式的反思（D-84）
+  const deviceHash = req.device === undefined ? null : sha256(needDevice(req.device));
+  return stateFor(code, team, req.rev, deviceHash);
+}
+
+/** host：主控頁的快照。含未隱藏的全部反思與各組的登記中標示，不含草稿內容 */
+function actionHost(req) {
+  const code = needRoom(req.room);
+  const snap = snapshot(code);
+  const editing = editingMap(code, snap.teams);
+  if (req.rev !== undefined && String(req.rev) === String(snap.rev)) {
+    return { same: true, rev: snap.rev, editing: editing, idle: idleMap(code, snap.teams) };
+  }
+  const counts = {};
+  const reflections = [];
+  snap.reflections.forEach(function (r) {
+    if (r.hidden) return;
+    counts[r.team] = (counts[r.team] || 0) + 1;
+    reflections.push({ id: r.id, team: r.team, text: r.text, last: r.last, edits: r.edits });
+  });
+  return {
+    rev: snap.rev,
+    serverTime: new Date().toISOString(),
+    room: snap.room,
+    teams: publicTeams(code, snap.teams),
+    records: snap.records,
+    editing: editing,
+    reflections: reflections,
+    reflectionCounts: counts,
+  };
+}
+
+// 動作的對照表。寫入的動作見第十四節
+const GET_ACTIONS = { state: actionState, host: actionHost };
+const POST_ACTIONS = { state: actionState };
