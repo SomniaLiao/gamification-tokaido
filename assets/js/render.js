@@ -283,6 +283,15 @@ const renderers = {
   },
 
   copycode: (block, context) => renderCopyCode(block, context),
+
+  // 頁面之間的連結（教師頁的〔開啟主控畫面〕，D-115）。文字為 label 指定的介面文字
+  pagelink: (block, context) => {
+    const href = safeInternalPath(block.href);
+    if (!href || !context.strings[block.label]) throw new Error(`連結不符合規則：${block.href}`);
+    const link = element('a', 'btn btn-primary', shortText(context.strings[block.label]));
+    link.href = href;
+    return element('p', 'page-link', link);
+  },
 };
 
 // ---------- 對外的函式 ----------

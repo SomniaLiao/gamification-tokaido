@@ -13,6 +13,13 @@
 | `check.html` | 維護者 | 檢查內容與資料是否違反規則 |
 | `tests/scoring.html` | 維護者 | 以虛構的遊戲紀錄驗證計分邏輯 |
 
+## 教師頁
+
+說明頁不放連到教師頁與主控畫面的連結，以免學生誤入（D-115）。網址的找法：
+
+- 教師頁：說明頁網址的最後加上 `teacher.html`，例如 `https://（帳號名稱）.github.io/gamification-tokaido/teacher.html`
+- 主控畫面：教師頁中的〔開啟主控畫面〕，或說明頁網址的最後加上 `host.html`
+
 ## 資料夾
 
 | 資料夾 | 內容 |

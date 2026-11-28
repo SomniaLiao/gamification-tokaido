@@ -137,6 +137,10 @@ const blockCheckers = {
   concepts: (b, c) => { if (b.source !== 'concepts') c.add(b.id, 'source', ERROR, '只能是 concepts'); },
   prompts: (b, c) => { if (b.source !== 'prompts') c.add(b.id, 'source', ERROR, '只能是 prompts'); },
   copycode: (b, c) => { if (safeInternalPath(b.file) !== 'gas/tokaido.gs') c.add(b.id, 'file', ERROR, '只能是 gas/tokaido.gs'); },
+  pagelink: (b, c) => {
+    if (safeInternalPath(b.href) !== 'host.html') c.add(b.id, 'href', ERROR, '只能是 host.html');
+    if (!/^UI-\d{2}$/.test(b.label ?? '')) c.add(b.id, 'label', ERROR, 'label 應為介面文字的編號');
+  },
 };
 
 // expected：這個檔案應有的章（說明頁為 g0 至 g6 與 g8，教師頁為 g7，D-115）

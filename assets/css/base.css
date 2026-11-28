@@ -165,6 +165,7 @@ html:not([data-speech="on"]) .btn-speak { display: none; }
   cursor: pointer;
 }
 .btn:hover { background: var(--c-hakuji); }
+a.btn { text-decoration: none; } /* 按鈕樣式的連結不加底線 */
 .btn-primary {
   border-color: var(--c-tetsukon);
   background: var(--c-tetsukon);

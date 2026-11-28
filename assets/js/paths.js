@@ -36,9 +36,9 @@ export function safeAppsScriptUrl(value) {
 
 // ---------- 內部路徑（第 7.8 節） ----------
 
-// 內部路徑只接受 content/ 與 assets/。〔複製程式〕讀取的程式檔另外列出（D-90）
+// 內部路徑只接受 content/ 與 assets/。〔複製程式〕讀取的程式檔、教師頁連到的主控畫面另外列出（D-90、D-115）
 const ALLOWED_PREFIXES = ['content/', 'assets/'];
-const ALLOWED_FILES = ['gas/tokaido.gs', 'index.html'];
+const ALLOWED_FILES = ['gas/tokaido.gs', 'index.html', 'host.html'];
 
 // 合格時回傳原字串，不合格時回傳 null
 export function safeInternalPath(value) {

@@ -953,8 +953,8 @@
       "ja": "自分のApps ScriptのURL（ほかの教員が使う場合）"
     },
     "H-104": {
-      "zh": "依說明頁「給教師」一章建立自己的試算表與 Apps Script 之後，把部署網址貼在這裡。只接受 `https://script.google.com/macros/s/…/exec` 的格式。網址只保存在這台裝置。",
-      "ja": "遊び方の「教員の方へ」の章に沿って、自分のスプレッドシートとApps Scriptを用意したら、デプロイのURLをここに貼り付けてください。`https://script.google.com/macros/s/…/exec` の形式だけを受け付けます。URLはこの端末にだけ保存されます。"
+      "zh": "依教師頁（teacher.html）建立自己的試算表與 Apps Script 之後，把部署網址貼在這裡。只接受 `https://script.google.com/macros/s/…/exec` 的格式。網址只保存在這台裝置。",
+      "ja": "教員用ページ（teacher.html）に沿って、自分のスプレッドシートとApps Scriptを用意したら、デプロイのURLをここに貼り付けてください。`https://script.google.com/macros/s/…/exec` の形式だけを受け付けます。URLはこの端末にだけ保存されます。"
     },
     "H-105": {
       "zh": "網址的格式不正確，請貼上部署作業的網址。",
@@ -1495,6 +1495,10 @@
     "UI-74": {
       "zh": "變體規則開啟時才有",
       "ja": "拡張ルールがオンのときだけ"
+    },
+    "UI-75": {
+      "zh": "開啟主控畫面",
+      "ja": "ホスト画面を開く"
     },
     "UI-80": {
       "zh": "京都",
