@@ -142,7 +142,8 @@ export function initSidebar({ strings, chapters, langSwitch }) {
     const next = isExpanded() ? 'collapsed' : 'expanded';
     setState(next);
     if (DESKTOP.matches) saveState(next); // 只有電腦版記住狀態
-    if (isDrawerOpen()) focusableItems()[0]?.focus();
+    // 抽屜的 visibility 在同一個瞬間還是 hidden，等下一輪再移入焦點（P1-7 驗收時發現）
+    if (isDrawerOpen()) setTimeout(() => focusableItems()[0]?.focus(), 30);
   });
 
   backdrop.addEventListener('click', () => close());
