@@ -3,6 +3,10 @@
 const root = document.documentElement;
 let japaneseVoice = null;
 
+// 瀏覽器的語音合成有多處發音錯誤，本版先隱藏全部朗讀按鈕（D-112）。
+// 完工後的第一次改版改為播放預錄的音檔，屆時改寫本模組
+const SPEECH_ENABLED = false;
+
 function findJapaneseVoice() {
   const voices = window.speechSynthesis.getVoices();
   return voices.find((voice) => voice.lang.toLowerCase().startsWith('ja')) ?? null;
@@ -15,6 +19,10 @@ function update() {
 }
 
 export function initSpeech() {
+  if (!SPEECH_ENABLED) {
+    root.dataset.speech = 'off';
+    return;
+  }
   if (!('speechSynthesis' in window)) {
     root.dataset.speech = 'off';
     return;

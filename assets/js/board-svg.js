@@ -226,9 +226,19 @@ export function renderBoard(block, context) {
     }
   }
 
-  // ---------- 認識桌面 ----------
-  function showSpot(spot) {
-    for (const [id, button] of buttons) button.setAttribute('aria-expanded', String(id === spot.id));
+  // 熱點的狀態只有兩種（D-111）：
+  //   反白（is-current）：認識桌面中點選的編號，或一起擺設中這一步的焦點
+  //   半透明（is-dim）：一起擺設中不是這一步焦點的編號
+  function markSpots(current, dimOthers) {
+    for (const [id, button] of buttons) {
+      const on = current.has(id);
+      button.classList.toggle('is-current', on);
+      button.classList.toggle('is-dim', dimOthers && !on);
+      button.setAttribute('aria-expanded', String(on));
+    }
+  }
+
+  function spotDetail(spot) {
     const title = element('h3', 'board-detail-title');
     const filled = fillText(spot.title, vars);
     // 編號接在兩種語言的名稱前面，雙語時兩行都有編號
@@ -236,65 +246,83 @@ export function renderBoard(block, context) {
     const badge = optionalBadge(spot.when, strings);
     if (badge) title.append(badge);
     const text = appendBilingual(element('div'), fillText(spot.text, vars), 'p');
-    detail.replaceChildren(title, text);
+    const nodes = [title, text];
     const link = hotspotLink(spot, context);
-    if (link) detail.append(link);
+    if (link) nodes.push(link);
+    return nodes;
+  }
+
+  // ---------- 認識桌面 ----------
+  function showSpot(spot) {
+    markSpots(new Set([spot.id]), false);
+    detail.replaceChildren(...spotDetail(spot));
   }
 
   // ---------- 一起擺設 ----------
   let stepIndex = 0;
+
+  const prev = element('button', 'btn');
+  prev.type = 'button';
+  prev.append(appendBilingual(element('span', 'tl'), strings['UI-53']));
+  prev.addEventListener('click', () => { stepIndex -= 1; showStep(); });
+  const count = element('span', 'board-count tl');
+  const next = element('button', 'btn btn-primary');
+  next.type = 'button';
+  next.append(appendBilingual(element('span', 'tl'), strings['UI-54']));
+  next.addEventListener('click', () => { stepIndex += 1; showStep(); });
+  nav.append(prev, count, next);
+
   function showStep() {
     const step = steps[stepIndex];
     if (!step) return;
-    const focus = new Set(step.focus ?? []);
-    for (const [id, button] of buttons) {
-      button.classList.toggle('is-dim', !focus.has(id));
-      button.setAttribute('aria-expanded', 'false');
-    }
+    markSpots(new Set(step.focus ?? []), true);
     const text = appendBilingual(element('div'), fillText(step.text, vars), 'p');
     detail.replaceChildren(text);
     const badge = optionalBadge(step.when, strings);
     if (badge) detail.prepend(element('p').appendChild(badge).parentNode);
-
-    const prev = element('button', 'btn');
-    prev.type = 'button';
-    prev.append(appendBilingual(element('span', 'tl'), strings['UI-53']));
     prev.disabled = stepIndex === 0;
-    prev.addEventListener('click', () => { stepIndex -= 1; showStep(); });
-    const count = appendBilingual(element('span', 'board-count tl'), strings['UI-55'], 'span',
-      { n: stepIndex + 1, total: steps.length });
-    const next = element('button', 'btn btn-primary');
-    next.type = 'button';
-    next.append(appendBilingual(element('span', 'tl'), strings['UI-54']));
     next.disabled = stepIndex === steps.length - 1;
-    next.addEventListener('click', () => { stepIndex += 1; showStep(); });
-    nav.replaceChildren(prev, count, next);
+    count.replaceChildren();
+    appendBilingual(count, strings['UI-55'], 'span', { n: stepIndex + 1, total: steps.length });
   }
 
   function setMode(mode) {
     root.dataset.mode = mode;
-    if (mode === 'setup') {
-      help.hidden = true;
-      nav.hidden = false;
+    const setup = mode === 'setup';
+    help.hidden = setup;
+    nav.hidden = !setup;
+    if (setup) {
       stepIndex = 0;
       showStep();
     } else {
-      help.hidden = false;
-      nav.hidden = true;
-      for (const button of buttons.values()) button.classList.remove('is-dim');
+      markSpots(new Set(), false); // 換模式時清除反白與半透明
       detail.replaceChildren();
     }
   }
 
   seg.addEventListener('change', (event) => setMode(event.target.value));
   for (const spot of hotspots) {
-    // 一起擺設時，點熱點也顯示該項說明，不改變步驟
-    buttons.get(spot.id).addEventListener('click', () => showSpot(spot));
+    buttons.get(spot.id).addEventListener('click', () => {
+      if (root.dataset.mode !== 'setup') {
+        showSpot(spot);
+        return;
+      }
+      // 一起擺設時點編號：跳到以它為焦點的步驟。沒有對應的步驟時（⑨、⑫）只顯示說明
+      const index = steps.findIndex((step) => (step.focus ?? []).includes(spot.id));
+      if (index >= 0) {
+        stepIndex = index;
+        showStep();
+      } else {
+        markSpots(new Set([spot.id]), true);
+        detail.replaceChildren(...spotDetail(spot));
+      }
+    });
   }
   labelButtons();
   document.addEventListener(LANG_EVENT, labelButtons);
 
-  root.append(modes, figure, help, detail, nav);
+  // 上一步、下一步固定在圖的正下方，不隨說明文字的長短移動（D-111）
+  root.append(modes, figure, nav, help, detail);
   setMode('explore');
   return root;
 }
