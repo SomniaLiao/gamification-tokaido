@@ -563,7 +563,7 @@ html[data-lang-mode="both"] .toc-link .t-ja { margin-top: 0; }
     transition: transform 0.2s ease, visibility 0.2s;
   }
   /* 開啟時 visibility 立即變為可見，焦點才能移進抽屜（S01 規格書第 4.3 節第四點）。關閉時保留轉場，讓滑出看得到 */
-  html[data-sidebar="expanded"] .sidebar { transform: none; visibility: visible; transition: transform 0.2s ease, visibility 0s; }
+  html[data-sidebar="expanded"] .sidebar { transform: none; visibility: visible; transition: transform 0.2s ease; }
   html[data-sidebar="expanded"] { overflow: hidden; }
   html[data-sidebar="expanded"] .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 10; background: rgb(67 61 60 / 0.5); }
 }

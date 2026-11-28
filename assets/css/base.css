@@ -349,10 +349,11 @@ html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
 
 /* ---------- 減少動態效果 ---------- */
 @media (prefers-reduced-motion: reduce) {
+  /* 直接關閉轉場與動畫（沿用 S01）。只縮短時間的話，轉場仍會發生，
+     在背景的分頁中可能停在起點，例如抽屜內的元素一直是 visibility: hidden */
   *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    transition: none !important;
+    animation: none !important;
   }
   html { scroll-behavior: auto; }
 }
