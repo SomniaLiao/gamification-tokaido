@@ -1,0 +1,427 @@
+{
+  "version": 2,
+  "inns": [
+    {
+      "id": "INN-0",
+      "seq": 0
+    },
+    {
+      "id": "INN-1",
+      "seq": 14
+    },
+    {
+      "id": "INN-2",
+      "seq": 27
+    },
+    {
+      "id": "INN-3",
+      "seq": 41
+    },
+    {
+      "id": "INN-4",
+      "seq": 54
+    }
+  ],
+  "spots": [
+    {
+      "id": "1-01",
+      "seg": 1,
+      "seq": 1,
+      "kind": "village",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "1-02",
+      "seg": 1,
+      "seq": 2,
+      "kind": "shrine",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "1-03",
+      "seg": 1,
+      "seq": 3,
+      "kind": "encounter",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "1-04",
+      "seg": 1,
+      "seq": 4,
+      "kind": "rice",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "1-05",
+      "seg": 1,
+      "seq": 5,
+      "kind": "hotspring",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "1-06",
+      "seg": 1,
+      "seq": 6,
+      "kind": "mountain",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "1-07",
+      "seg": 1,
+      "seq": 7,
+      "kind": "farm",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "1-08",
+      "seg": 1,
+      "seq": 8,
+      "kind": "village",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "1-09",
+      "seg": 1,
+      "seq": 9,
+      "kind": "shrine",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "1-10",
+      "seg": 1,
+      "seq": 10,
+      "kind": "encounter",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "1-11",
+      "seg": 1,
+      "seq": 11,
+      "kind": "sea",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "1-12",
+      "seg": 1,
+      "seq": 12,
+      "kind": "mountain",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "1-13",
+      "seg": 1,
+      "seq": 13,
+      "kind": "hotspring",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "2-01",
+      "seg": 2,
+      "seq": 15,
+      "kind": "sea",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "2-02",
+      "seg": 2,
+      "seq": 16,
+      "kind": "shrine",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "2-03",
+      "seg": 2,
+      "seq": 17,
+      "kind": "farm",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "2-04",
+      "seg": 2,
+      "seq": 18,
+      "kind": "rice",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "2-05",
+      "seg": 2,
+      "seq": 19,
+      "kind": "mountain",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "2-06",
+      "seg": 2,
+      "seq": 20,
+      "kind": "encounter",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "2-07",
+      "seg": 2,
+      "seq": 21,
+      "kind": "shrine",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "2-08",
+      "seg": 2,
+      "seq": 22,
+      "kind": "hotspring",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "2-09",
+      "seg": 2,
+      "seq": 23,
+      "kind": "mountain",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "2-10",
+      "seg": 2,
+      "seq": 24,
+      "kind": "sea",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "2-11",
+      "seg": 2,
+      "seq": 25,
+      "kind": "village",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "2-12",
+      "seg": 2,
+      "seq": 26,
+      "kind": "farm",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "3-01",
+      "seg": 3,
+      "seq": 28,
+      "kind": "rice",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "3-02",
+      "seg": 3,
+      "seq": 29,
+      "kind": "village",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "3-03",
+      "seg": 3,
+      "seq": 30,
+      "kind": "encounter",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "3-04",
+      "seg": 3,
+      "seq": 31,
+      "kind": "farm",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "3-05",
+      "seg": 3,
+      "seq": 32,
+      "kind": "mountain",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "3-06",
+      "seg": 3,
+      "seq": 33,
+      "kind": "hotspring",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "3-07",
+      "seg": 3,
+      "seq": 34,
+      "kind": "sea",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "3-08",
+      "seg": 3,
+      "seq": 35,
+      "kind": "rice",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "3-09",
+      "seg": 3,
+      "seq": 36,
+      "kind": "shrine",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "3-10",
+      "seg": 3,
+      "seq": 37,
+      "kind": "farm",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "3-11",
+      "seg": 3,
+      "seq": 38,
+      "kind": "encounter",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "3-12",
+      "seg": 3,
+      "seq": 39,
+      "kind": "sea",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "3-13",
+      "seg": 3,
+      "seq": 40,
+      "kind": "village",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "4-01",
+      "seg": 4,
+      "seq": 42,
+      "kind": "hotspring",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "4-02",
+      "seg": 4,
+      "seq": 43,
+      "kind": "shrine",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "4-03",
+      "seg": 4,
+      "seq": 44,
+      "kind": "encounter",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "4-04",
+      "seg": 4,
+      "seq": 45,
+      "kind": "village",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "4-05",
+      "seg": 4,
+      "seq": 46,
+      "kind": "sea",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "4-06",
+      "seg": 4,
+      "seq": 47,
+      "kind": "farm",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "4-07",
+      "seg": 4,
+      "seq": 48,
+      "kind": "hotspring",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "4-08",
+      "seg": 4,
+      "seq": 49,
+      "kind": "encounter",
+      "double": false,
+      "side": "down"
+    },
+    {
+      "id": "4-09",
+      "seg": 4,
+      "seq": 50,
+      "kind": "mountain",
+      "double": false,
+      "side": "up"
+    },
+    {
+      "id": "4-10",
+      "seg": 4,
+      "seq": 51,
+      "kind": "rice",
+      "double": true,
+      "side": "down"
+    },
+    {
+      "id": "4-11",
+      "seg": 4,
+      "seq": 52,
+      "kind": "sea",
+      "double": true,
+      "side": "up"
+    },
+    {
+      "id": "4-12",
+      "seg": 4,
+      "seq": 53,
+      "kind": "village",
+      "double": false,
+      "side": "down"
+    }
+  ]
+}

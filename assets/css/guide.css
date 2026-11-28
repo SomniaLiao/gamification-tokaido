@@ -515,3 +515,9 @@ html[data-lang-mode="both"] .toc-link .t-ja { margin-top: 0; }
   html[data-sidebar="expanded"] { overflow: hidden; }
   html[data-sidebar="expanded"] .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 10; background: rgb(67 61 60 / 0.5); }
 }
+
+/* ---------- 檢查頁 check.html（規格書第 13.1 節） ---------- */
+.check-page { max-width: 75rem; margin: 0 auto; padding: 3rem 1.5rem; }
+.check-summary { margin: 1rem 0 1.5rem; font-size: 1.25rem; }
+.check-error td:first-child { color: var(--c-kokihi); font-weight: 700; }
+.check-notice td:first-child { color: var(--c-ai); font-weight: 700; }
