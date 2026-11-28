@@ -293,7 +293,8 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 
 .board-figure { position: relative; margin: 0; padding: 1rem; }
 .board-figure svg { width: 100%; height: auto; }
-.board-canvas { position: relative; }
+/* isolation：熱點圓圈的 z-index 只在配置圖內比較，不影響頁面其他部分（D-117） */
+.board-canvas { position: relative; isolation: isolate; }
 .board-figure svg { overflow: visible; }
 /* 配置圖的圖形：只用框線與淡色，不描繪卡面（D-05、D-06） */
 .board-plate { fill: var(--c-gofun); stroke: var(--c-rikyu); stroke-width: 2; }
@@ -325,7 +326,11 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
   background: transparent;
   cursor: pointer;
 }
+/* 看得到的圓圈疊在所有按鈕的透明點選範圍之上。
+   手機上相鄰按鈕的 44px 範圍會重疊，點在圓圈內時一律點到該圓圈的編號（D-117） */
 .hotspot span {
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 30px;
@@ -339,7 +344,8 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 }
 /* 反白：點選中的編號、這一步的焦點（D-111）。生成り字對鉄紺 15.84 */
 .hotspot.is-current span { background: var(--c-tetsukon); color: var(--c-kinari); }
-.hotspot.is-dim { opacity: 0.3; }
+/* 半透明加在圓圈上：加在按鈕上會讓按鈕自成一層，圓圈的疊放順序失效（D-117） */
+.hotspot.is-dim span { opacity: 0.3; }
 .board-detail { padding: 1rem 1.25rem 1.25rem; border-top: 1px solid var(--c-rikyu); }
 .board-detail-title { margin: 0 0 0.35rem; color: var(--c-tetsukon); font-size: 1.0625rem; }
 .badge-optional {
