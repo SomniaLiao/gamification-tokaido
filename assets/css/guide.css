@@ -51,6 +51,7 @@ html[data-lang-mode="both"] .page-title .t-ja { font-size: 0.62em; letter-spacin
 .page-subtitle { margin-top: 0.75rem; color: var(--c-kurotsurubami); font-size: 1.0625rem; }
 .page-updated { margin-top: 1rem; color: var(--c-kurotsurubami); font-size: 0.875rem; }
 .page-updated .t { display: inline; margin-right: 0.75em; }
+.page-intro { margin-top: 2rem; }
 html[data-lang-mode="both"] .page-updated .t-ja { color: var(--c-kurotsurubami); }
 
 /* 京都：路線的起點畫成較大的圓 */
@@ -123,6 +124,9 @@ html[data-lang-mode="both"] .section-title .t-ja { font-size: 0.85em; }
 .list > li + li { margin-top: 0.75rem; }
 .list > li::marker { color: var(--c-chitose); }
 
+.steps-label { margin-bottom: 0.75rem; color: var(--c-chitose); font-weight: 700; }
+html[data-lang-mode="both"] .steps-label .t { display: inline; margin-right: 0.75em; }
+html[data-lang-mode="both"] .steps-label .t-ja { color: inherit; }
 .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .steps > li { position: relative; min-height: 2rem; padding-left: 3rem; counter-increment: step; }
 .steps > li + li { margin-top: 1.5rem; }
@@ -237,6 +241,8 @@ html[data-lang-mode="both"] .note-label .t-ja { color: inherit; }
 .loc-fields dd { margin: 0; }
 .loc-phrases { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px dashed var(--c-rikyu); }
 .loc-phrases-label { color: var(--c-kurotsurubami); font-size: 0.875rem; font-weight: 700; }
+/* 中文模式不顯示會話句（規格書第 6.3 節） */
+html[data-lang-mode="zh"] .loc-phrases { display: none; }
 /* 會話句在說明頁一律為日語，字色用正文色 */
 .loc-phrases [lang="ja"] { color: var(--c-binroji); }
 
@@ -254,6 +260,9 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 
 .board-figure { position: relative; margin: 0; padding: 1rem; }
 .board-figure svg { width: 100%; height: auto; }
+.board-frame { fill: none; stroke: var(--c-rikyu); stroke-width: 2; }
+.board-help { padding: 0 1.25rem 1rem; color: var(--c-kurotsurubami); font-size: 0.9375rem; }
+.board-detail:empty { display: none; }
 /* 熱點：圓形編號按鈕，點擊範圍 44px */
 .hotspot {
   position: absolute;
@@ -298,6 +307,10 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 .board-count { color: var(--c-kurotsurubami); font-size: 0.9375rem; }
 
 /* ---------- 日語學習（規格書第 4.2.2 節） ---------- */
+.learn-group + .learn-group { margin-top: 1.75rem; }
+.learn-group-title { margin: 0 0 0.6rem; color: var(--c-tetsukon); font-size: 1.0625rem; }
+h5.learn-group-title { margin-top: 1rem; font-size: 0.9375rem; }
+html[data-lang-mode="both"] .learn-group-title .t { display: inline; margin-right: 0.75em; }
 .learn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
 .learn-item {
   position: relative;

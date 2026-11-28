@@ -103,6 +103,38 @@ html[data-lang-mode="both"] .t.t-ja.t-same { display: none; }
 html[data-lang-mode="both"] .tl .t-ja { margin-top: 0; color: inherit; }
 html[data-lang-mode="both"] .tl .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; }
 
+/* 章編號：雙語模式只顯示一次（加在中文行，D-83） */
+html[data-lang-mode="both"] .chapter-num-ja { display: none; }
+
+/* 沒有日語語音的裝置隱藏全部朗讀按鈕（規格書第 6.5 節） */
+html:not([data-speech="on"]) .btn-speak { display: none; }
+
+/* 讀取失敗（UI-14） */
+.load-error { padding: 1rem 1.25rem; border-left: 6px solid var(--c-kokihi); background: var(--c-neri); }
+
+/* ---------- 計分頁與主控頁的〔文〕切換（規格書第 6.1 節） ---------- */
+.lang-pop { position: relative; }
+.lang-pop-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  min-width: 10rem;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 8px;
+  background: var(--c-gofun);
+  box-shadow: 0 4px 12px rgb(23 24 75 / 0.18);
+}
+.lang-pop-menu[hidden] { display: none; }
+.lang-pop-option { position: relative; display: block; }
+.lang-pop-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lang-pop-option > span { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: 6px; color: var(--c-binroji); }
+.lang-pop-option input:checked + span { background: var(--c-tetsukon); color: var(--c-kinari); font-weight: 700; }
+.lang-pop-option input:focus-visible + span { outline: 2px solid var(--c-ai); outline-offset: -2px; }
+
 /* ---------- 跳到主要內容 ---------- */
 .skip-link {
   position: fixed;
