@@ -1,0 +1,951 @@
+/**
+ * @OnlyCurrentDoc
+ *
+ * gamification-tokaido 的後端（規格書第 9 節）
+ *
+ * 使用方式（詳見教師頁 teacher.html 的「給教師」）：
+ *   1. 在新的空白試算表選「擴充功能」→「Apps Script」，把本程式全部貼上並儲存
+ *   2. 在編輯器上方選擇函式 setup，按「執行」，依畫面完成授權
+ *   3. 「部署」→「新增部署作業」→ 類型「網頁應用程式」，執行身分「我」，存取權「所有人」
+ *
+ * 第一行的 @OnlyCurrentDoc 讓程式只要求存取「這一份試算表」的權限。
+ * 本程式不含任何網址、帳號、電子郵件與憑證。
+ */
+
+// ============================================================
+// 一、文字與固定資料
+// ============================================================
+
+// 介面文字只從內容稿轉換而來，程式中以編號引用（D-108）。
+// GS-01 至 GS-88 為內容稿第 5 冊，P-111 至 P-115 為組名（選單的對話框使用）
+// ==== GS_TEXT 開始（由 tmp/gs-embed.py 產生，不要手改） ====
+const GS_TEXT = Object.freeze({
+  "GS-01": "Tokaido 管理",
+  "GS-02": "開新房間",
+  "GS-03": "開始遊戲",
+  "GS-04": "提前結束",
+  "GS-05": "關閉房間",
+  "GS-06": "解除交接碼鎖定",
+  "GS-07": "清除這個房間的反思",
+  "GS-08": "重新建立欄位",
+  "GS-10": "已建立所有分頁、欄位與選單「Tokaido 管理」。下一步請把程式部署為網頁應用程式，步驟見教師頁（teacher.html）。",
+  "GS-11": "已補上缺少的分頁、欄位與驗證，原有的資料沒有變動。",
+  "GS-12": "請輸入房間碼。目前可以操作的房間：{text}",
+  "GS-13": "目前沒有可以執行這個動作的房間。",
+  "GS-14": "找不到房間碼 {room}，請確認後再試一次。",
+  "GS-15": "房間 {room} 目前是「{status}」，不能執行這個動作。",
+  "GS-16": "已取消，沒有任何變更。",
+  "GS-17": "試算表正在處理其他操作，請稍等幾秒再試一次。",
+  "GS-18": "發生錯誤，沒有任何變更。請再執行一次，仍然失敗時請重新執行「重新建立欄位」。",
+  "GS-20": "已建立房間 {room}，狀態為「準備中」。請開啟主控畫面並輸入這個房間碼。",
+  "GS-21": "要開始房間 {room} 的遊戲嗎？開始後會依已加入的組隨機決定出發順序，並把目前的「設定」與「問句」複製到這個房間。之後修改這兩個分頁，不會影響這個房間。",
+  "GS-22": "問句：自訂 {custom} 則，預設 {default} 則。有 {n} 則在「狀態」欄有提醒，請先確認。",
+  "GS-23": "目前還沒有組加入。仍要開始嗎？之後加入的組會排在出發順序的最後。",
+  "GS-24": "房間 {room} 已開始。各組的畫面大約 10 秒內會更新。",
+  "GS-25": "要提前結束房間 {room} 嗎？會以目前的狀態結算，記錄員還沒送出的紀錄不會計入。請先確認主控畫面沒有組在「登記中」。需要時，可以把「房間」分頁的狀態改回「遊戲中」。",
+  "GS-26": "房間 {room} 已轉為「反思中」，提交時限從現在開始計算。",
+  "GS-27": "要關閉房間 {room} 嗎？關閉後所有記錄員身分失效，學生不能再提交或修改反思。紀錄與反思仍保留在試算表中。",
+  "GS-28": "房間 {room} 已關閉。",
+  "GS-29": "目前鎖定的組：{text}。請輸入要解除的組名，例如「水色組」。",
+  "GS-30": "房間 {room} 沒有被鎖定的組。",
+  "GS-31": "找不到「{team}」，請輸入上面列出的組名。",
+  "GS-32": "已解除{team}的鎖定，錯誤次數已歸零。",
+  "GS-33": "房間 {room} 共有反思 {n} 則，最後送出時間為 {time}。清除前會先複製到「反思封存」分頁。確定要清除，請在下方輸入這個房間碼。",
+  "GS-34": "輸入的房間碼不符，沒有清除任何反思。",
+  "GS-35": "房間 {room} 沒有反思可以清除。",
+  "GS-36": "已封存 {n} 則反思，並從「反思」分頁移除。這個房間的反思模式已解除鎖定，可以重新選擇。",
+  "GS-50": "每組開始時領取的錢幣枚數。愈少，稀缺的感覺愈強。",
+  "GS-51": "開啟時，旅館翻開的膳食卡只有組數張，後到的組可能沒有膳食可選。",
+  "GS-52": "開啟時，路線上會插入一個関所。越過的組要付通行費，或停下一回合後免費通過。",
+  "GS-53": "関所插在哪一個落腳地之後，填落腳地的編號，例如 4-06。不能填各段的最後一格。",
+  "GS-54": "越過関所時要付的錢幣枚數。",
+  "GS-55": "開啟時，指定旅館最先抵達的組可以改吃祭り膳，得到較高的分數。",
+  "GS-56": "舉辦祭典的旅館，INN-1 至 INN-3 分別是第 1 至第 3 間旅館。",
+  "GS-57": "吃祭り膳得到的分數。一般膳食為 6 分。",
+  "GS-58": "吃祭り膳要付的錢幣枚數。",
+  "GS-59": "開啟時，輪到的組要在限定的秒數內選好位置。壓迫感最強，建議只在熟悉規則的班級使用。",
+  "GS-60": "V5 開啟時，每一步選擇位置的秒數。",
+  "GS-61": "小組：每組一則，由記錄員提交。個人：每台裝置各一則。這個房間送出第一則反思後就不能切換。",
+  "GS-62": "從房間轉為「反思中」起算，超過時限後房間自動關閉。填 0 表示一直開放，直到教師關閉房間。",
+  "GS-63": "關：不顯示概念。旅館整理：在旅館小整理與反思畫面列出遇到的概念。即時＋旅館整理：另在登記之後顯示概念標籤。",
+  "GS-64": "記錄員超過這個秒數沒有連線，同組的同行者可以接手記錄。",
+  "GS-65": "記錄員有紀錄超過這個分鐘數還沒送出時，計分頁顯示黃色橫幅，建議換一台裝置。",
+  "GS-66": "「房間」分頁填了預定結束時刻時，在結束前幾分鐘提醒各組完成目前的登記。",
+  "GS-70": "使用中",
+  "GS-71": "已使用預設值（{reason}）",
+  "GS-72": "超出範圍",
+  "GS-73": "格式錯誤",
+  "GS-80": "使用網站預設",
+  "GS-81": "使用自訂",
+  "GS-82": "不顯示",
+  "GS-83": "中文空白，改用網站預設",
+  "GS-84": "中文有 {n} 字，超過 200 字，改用網站預設",
+  "GS-85": "提醒：日語空白，日語模式會顯示中文",
+  "GS-86": "提醒：日語含有分號或破折號，仍會照樣使用",
+  "GS-87": "（{time} 檢查）",
+  "GS-88": "提醒：中文含有分號或破折號，仍會照樣使用",
+  "P-111": "水色組",
+  "P-112": "灰色組",
+  "P-113": "綠色組",
+  "P-114": "黃色組",
+  "P-115": "紫色組",
+});
+// ==== GS_TEXT 結束 ====
+
+// 関所可以插入的位置：全部落腳地，但不含各段的最後一格（規格書第 9.1.1 節）
+// ==== GATE_SPOTS 開始（由 tmp/gs-embed.py 產生，不要手改） ====
+const GATE_SPOTS = Object.freeze(["1-01", "1-02", "1-03", "1-04", "1-05", "1-06", "1-07", "1-08", "1-09", "1-10", "1-11", "1-12", "2-01", "2-02", "2-03", "2-04", "2-05", "2-06", "2-07", "2-08", "2-09", "2-10", "2-11", "3-01", "3-02", "3-03", "3-04", "3-05", "3-06", "3-07", "3-08", "3-09", "3-10", "3-11", "3-12", "4-01", "4-02", "4-03", "4-04", "4-05", "4-06", "4-07", "4-08", "4-09", "4-10", "4-11"]);
+// ==== GATE_SPOTS 結束 ====
+
+/** 取出文字並帶入 {名稱} 佔位字串 */
+function t(id, vars) {
+  let s = GS_TEXT[id];
+  if (s === undefined) throw new Error('missing text ' + id);
+  if (vars) {
+    Object.keys(vars).forEach(function (k) {
+      s = s.split('{' + k + '}').join(String(vars[k]));
+    });
+  }
+  return s;
+}
+
+// 組別代碼與組名的編號（規格書第 7.9 節，組名為 P-111 至 P-115）
+const TEAMS = ['mizu', 'hai', 'midori', 'ki', 'murasaki'];
+const TEAM_NAME_IDS = { mizu: 'P-111', hai: 'P-112', midori: 'P-113', ki: 'P-114', murasaki: 'P-115' };
+
+function teamName(team) {
+  return t(TEAM_NAME_IDS[team]);
+}
+
+// 房間狀態：試算表中為中文，程式與通訊中為英文（規格書第 9.2.2 節第四點）
+const STATUS_ZH = { ready: '準備中', playing: '遊戲中', reflecting: '反思中', closed: '已關閉' };
+const STATUS_EN = { '準備中': 'ready', '遊戲中': 'playing', '反思中': 'reflecting', '已關閉': 'closed' };
+
+// 房間碼可用的字元（規格書第 7.9 節），去掉容易看錯的 I、O、0、1
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+// ============================================================
+// 二、分頁與欄位（規格書第 9.1 節）
+// ============================================================
+
+// 分頁與欄位名稱只寫在規格書第 9.1 節（D-74）。
+// text：設為純文字格式的欄位，避免「2-05」被當成日期、房間碼被當成數字
+// checkbox：新的一列寫入時加上核取方塊
+const REFLECTION_HEADERS = ['房間碼', '組別', '模式', '裝置代碼雜湊', '內容', '首次送出時間', '最後修改時間', '修改次數', '隱藏'];
+
+const SHEET_DEFS = [
+  { name: '設定', headers: ['項目', '值', '預設', '範圍', '說明', '狀態'], text: ['項目', '值', '預設', '範圍'] },
+  { name: '問句', headers: ['編號', '用途', '方式', '中文', '日語', '狀態'], text: ['編號'] },
+  {
+    name: '房間',
+    headers: ['房間碼', '桌數', '狀態', '預定結束時刻', '出發順序', '遊戲設定', '問句', '反思模式',
+      '建立時間', '開始時間', '反思開始時間', '關閉時間', '備註'],
+    text: ['房間碼', '出發順序', '遊戲設定', '問句', '反思模式'],
+    dropdown: { '狀態': ['準備中', '遊戲中', '反思中', '已關閉'] },
+  },
+  {
+    name: '組別',
+    headers: ['房間碼', '桌', '組別', '加入順序', '交接碼錯誤次數', '解除鎖定', '對帳完成時間', '旅客'],
+    text: ['房間碼', '組別'],
+    checkbox: ['解除鎖定'],
+  },
+  {
+    name: '記錄員',
+    headers: ['房間碼', '組別', '身分雜湊', '建立時間', '狀態'],
+    text: ['房間碼', '組別', '身分雜湊'],
+    hidden: true,
+  },
+  {
+    name: '紀錄',
+    headers: ['房間碼', '桌', '紀錄編號', '組別', '種類', '對象紀錄', '位置', '內容', '伺服器時間', '作廢'],
+    text: ['房間碼', '紀錄編號', '組別', '種類', '對象紀錄', '位置', '內容'],
+    checkbox: ['作廢'],
+  },
+  {
+    name: '反思',
+    headers: REFLECTION_HEADERS,
+    text: ['房間碼', '組別', '模式', '裝置代碼雜湊', '內容'],
+    checkbox: ['隱藏'],
+  },
+  {
+    name: '反思封存',
+    headers: REFLECTION_HEADERS.concat(['封存時間']),
+    text: ['房間碼', '組別', '模式', '裝置代碼雜湊', '內容'],
+  },
+];
+
+function sheetDef(name) {
+  return SHEET_DEFS.filter(function (d) { return d.name === name; })[0];
+}
+
+// ============================================================
+// 三、設定分頁（規格書第 9.1.1 節）
+// ============================================================
+
+// key 與前端 assets/js/game/rules.js 的 DEFAULT_SETTINGS 相同，修改時兩邊都要改。
+// 試算表中顯示中文的值（開、關等），程式中轉為 true、false 或英文代碼
+const ON_OFF = { '開': true, '關': false };
+const SETTING_DEFS = [
+  { key: 'coins', label: '起始錢幣', type: 'int', def: 5, min: 1, max: 10, range: '1 至 10', help: 'GS-50' },
+  { key: 'v1', label: 'V1 美食團', type: 'enum', def: '開', map: ON_OFF, range: '開、關', help: 'GS-51' },
+  { key: 'v2', label: 'V2 箱根関所', type: 'enum', def: '開', map: ON_OFF, range: '開、關', help: 'GS-52' },
+  { key: 'gateAfter', label: '関所位置', type: 'gate', def: '4-06', range: '任何落腳地的編號，但不能是各段的最後一格（緊鄰旅館）', help: 'GS-53' },
+  { key: 'gateFee', label: '関所通行費', type: 'int', def: 1, min: 1, max: 3, range: '1 至 3', help: 'GS-54' },
+  { key: 'v4', label: 'V4 宿場祭り', type: 'enum', def: '關', map: ON_OFF, range: '開、關', help: 'GS-55' },
+  { key: 'festivalInn', label: '祭り旅館', type: 'enum', def: 'INN-2', map: { 'INN-1': 'INN-1', 'INN-2': 'INN-2', 'INN-3': 'INN-3' }, range: 'INN-1、INN-2、INN-3', help: 'GS-56' },
+  { key: 'festivalScore', label: '祭り分數', type: 'int', def: 9, min: 6, max: 15, range: '6 至 15', help: 'GS-57' },
+  { key: 'festivalPrice', label: '祭り價格', type: 'int', def: 3, min: 1, max: 5, range: '1 至 5', help: 'GS-58' },
+  { key: 'v5', label: 'V5 倒數決策', type: 'enum', def: '關', map: ON_OFF, range: '開、關', help: 'GS-59' },
+  { key: 'countdown', label: '倒數秒數', type: 'int', def: 20, min: 10, max: 60, range: '10 至 60', help: 'GS-60' },
+  { key: 'reflectMode', label: '反思模式', type: 'enum', def: '小組', map: { '小組': 'group', '個人': 'individual' }, range: '小組、個人', help: 'GS-61' },
+  { key: 'deadlineHours', label: '課後提交時限（小時）', type: 'int', def: 168, min: 0, max: 720, range: '0 至 720，0 表示直到教師關閉', help: 'GS-62' },
+  { key: 'concepts', label: '遊戲化概念提示', type: 'enum', def: '關', map: { '關': 'off', '旅館整理': 'inn', '即時＋旅館整理': 'live' }, range: '關、旅館整理、即時＋旅館整理', help: 'GS-63' },
+  { key: 'takeoverSeconds', label: '接手門檻（秒）', type: 'int', def: 60, min: 30, max: 300, range: '30 至 300', help: 'GS-64' },
+  { key: 'bannerMinutes', label: '橫幅門檻（分）', type: 'int', def: 2, min: 1, max: 5, range: '1 至 5', help: 'GS-65' },
+  { key: 'remindMinutes', label: '提前提醒（分鐘）', type: 'int', def: 5, min: 1, max: 15, range: '1 至 15', help: 'GS-66' },
+];
+
+/**
+ * 檢查一個設定值。回傳 { value: 程式使用的值, reason: null 或 'GS-72'、'GS-73' }
+ * 超出範圍或格式錯誤時改用預設值（規格書第 9.1.1 節）
+ */
+function checkSetting(def, raw) {
+  const s = String(raw === null || raw === undefined ? '' : raw).trim();
+  const fallback = def.type === 'int' ? def.def : (def.map ? def.map[def.def] : def.def);
+  if (def.type === 'int') {
+    if (!/^-?\d+$/.test(s)) return { value: fallback, reason: 'GS-73' };
+    const n = Number(s);
+    if (n < def.min || n > def.max) return { value: fallback, reason: 'GS-72' };
+    return { value: n, reason: null };
+  }
+  if (def.type === 'gate') {
+    if (!/^[1-4]-\d{2}$/.test(s)) return { value: fallback, reason: 'GS-73' };
+    if (GATE_SPOTS.indexOf(s) < 0) return { value: fallback, reason: 'GS-72' };
+    return { value: s, reason: null };
+  }
+  // 下拉選單：不在選項中時視為格式錯誤
+  if (!Object.prototype.hasOwnProperty.call(def.map, s)) return { value: fallback, reason: 'GS-73' };
+  return { value: def.map[s], reason: null };
+}
+
+function settingStatusText(reason) {
+  return reason ? t('GS-71', { reason: t(reason) }) : t('GS-70');
+}
+
+/**
+ * 讀取「設定」分頁的現值，回傳 { key: value }。
+ * writeStatus 為 true 時，同時更新每一列的「狀態」欄
+ */
+function readSettings(writeStatus) {
+  const tb = readTable('設定');
+  const byLabel = {};
+  tb.rows.forEach(function (r, i) { byLabel[String(r[tb.col['項目']])] = i; });
+  const result = {};
+  SETTING_DEFS.forEach(function (def) {
+    const i = byLabel[def.label];
+    const raw = i === undefined ? '' : tb.rows[i][tb.col['值']];
+    const c = checkSetting(def, raw);
+    result[def.key] = c.value;
+    if (writeStatus && i !== undefined) {
+      tb.sheet.getRange(tb.rowNumbers[i], tb.col['狀態'] + 1).setValue(settingStatusText(c.reason));
+    }
+  });
+  return result;
+}
+
+/** 檢查「設定」分頁的一列（onEdit 使用） */
+function checkSettingRow(sheet, row) {
+  const tb = readTable('設定');
+  const i = tb.rowNumbers.indexOf(row);
+  if (i < 0) return;
+  const label = String(tb.rows[i][tb.col['項目']]);
+  const def = SETTING_DEFS.filter(function (d) { return d.label === label; })[0];
+  if (!def) return;
+  const c = checkSetting(def, tb.rows[i][tb.col['值']]);
+  sheet.getRange(row, tb.col['狀態'] + 1).setValue(settingStatusText(c.reason));
+}
+
+// ============================================================
+// 四、問句分頁（規格書第 9.1.3 節）
+// ============================================================
+
+// 編號與用途由 setup 建立。網站預設的文字只在 prompts.json，分頁中不抄寫（D-76）
+const PROMPT_DEFS = [
+  { id: 'R-01', use: '第 1 間旅館' },
+  { id: 'R-02', use: '第 2 間旅館' },
+  { id: 'R-03', use: '第 3 間旅館' },
+  { id: 'R-04', use: '第 4 間旅館（江戶）' },
+  { id: 'R-11', use: '引導問句一' },
+  { id: 'R-12', use: '引導問句二' },
+  { id: 'R-13', use: '引導問句三' },
+];
+const PROMPT_MODES = ['網站預設', '自訂', '不顯示'];
+const PROMPT_MAX = 200;
+
+// 分號與破折號的判斷與檢查頁 check.js 相同
+const SEMICOLON = /[;；]/;
+const DASH = /[—–―‐‑‒−－]|--+/;
+
+/**
+ * 檢查一則問句。回傳 { use: 'default'|'custom'|'hidden', zh, ja, status, warn }
+ * warn 為狀態欄是否有提醒（開始遊戲的確認對話框 GS-22 使用）
+ */
+function checkPrompt(mode, zhRaw, jaRaw) {
+  const zh = String(zhRaw || '').trim();
+  const ja = String(jaRaw || '').trim();
+  const stamp = t('GS-87', { time: formatTime(new Date()) });
+  if (mode === '不顯示') return { use: 'hidden', status: t('GS-82') + stamp, warn: false };
+  if (mode !== '自訂') return { use: 'default', status: t('GS-80') + stamp, warn: false };
+
+  // 中文空白或過長時改用網站預設。字數以字元計，表情符號等也算 1 字
+  const length = Array.from(zh).length;
+  if (!length) return { use: 'default', status: t('GS-83') + stamp, warn: true };
+  if (length > PROMPT_MAX) return { use: 'default', status: t('GS-84', { n: length }) + stamp, warn: true };
+
+  // 以下三種只提醒，照樣使用（D-92）
+  const notes = [t('GS-81')];
+  if (!ja) notes.push(t('GS-85'));
+  if (ja && (SEMICOLON.test(ja) || DASH.test(ja))) notes.push(t('GS-86'));
+  if (SEMICOLON.test(zh) || DASH.test(zh)) notes.push(t('GS-88'));
+  return { use: 'custom', zh: zh, ja: ja, status: notes.join('。') + stamp, warn: notes.length > 1 };
+}
+
+/**
+ * 檢查「問句」分頁的全部列，更新狀態欄。
+ * 回傳 { prompts: 房間「問句」欄的物件, custom, def, warn }（規格書第 9.1.3 節第四、五點）
+ */
+function checkAllPrompts() {
+  const tb = readTable('問句');
+  const prompts = {};
+  const count = { custom: 0, def: 0, warn: 0 };
+  tb.rows.forEach(function (r, i) {
+    const id = String(r[tb.col['編號']]);
+    if (!PROMPT_DEFS.some(function (d) { return d.id === id; })) return;
+    const c = checkPrompt(String(r[tb.col['方式']]), r[tb.col['中文']], r[tb.col['日語']]);
+    tb.sheet.getRange(tb.rowNumbers[i], tb.col['狀態'] + 1).setValue(c.status);
+    if (c.use === 'custom') {
+      prompts[id] = { mode: 'custom', zh: c.zh, ja: c.ja };
+      count.custom++;
+    } else if (c.use === 'hidden') {
+      prompts[id] = { mode: 'hidden' };
+    } else {
+      count.def++;
+    }
+    if (c.warn) count.warn++;
+  });
+  return { prompts: prompts, custom: count.custom, def: count.def, warn: count.warn };
+}
+
+/** 檢查「問句」分頁的一列（onEdit 使用） */
+function checkPromptRow(sheet, row) {
+  const tb = readTable('問句');
+  const i = tb.rowNumbers.indexOf(row);
+  if (i < 0) return;
+  const r = tb.rows[i];
+  if (!PROMPT_DEFS.some(function (d) { return d.id === String(r[tb.col['編號']]); })) return;
+  const c = checkPrompt(String(r[tb.col['方式']]), r[tb.col['中文']], r[tb.col['日語']]);
+  sheet.getRange(row, tb.col['狀態'] + 1).setValue(c.status);
+}
+
+// ============================================================
+// 五、試算表的讀寫
+// ============================================================
+
+/**
+ * 讀取整個分頁。col 為「欄位名稱 → 欄位位置（從 0 起）」，
+ * 以名稱找欄位，教師調換欄位順序或重新建立欄位後仍能讀取
+ */
+function readTable(name) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sheet) throw new Error('missing sheet ' + name);
+  const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  const values = lastRow ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [[]];
+  const col = {};
+  values[0].forEach(function (h, i) { if (h !== '' && col[h] === undefined) col[h] = i; });
+  sheetDef(name).headers.forEach(function (h) {
+    if (col[h] === undefined) throw new Error('missing column ' + name + ' ' + h);
+  });
+  const rows = values.slice(1);
+  const rowNumbers = rows.map(function (_, i) { return i + 2; });
+  return { sheet: sheet, col: col, rows: rows, rowNumbers: rowNumbers };
+}
+
+/**
+ * 在分頁最後新增一列。obj 為「欄位名稱 → 值」，回傳新的列號。
+ * 不使用 appendRow：appendRow 會把「2-05」之類的文字自動轉成日期
+ */
+function appendObject(name, obj) {
+  const tb = readTable(name);
+  const def = sheetDef(name);
+  const width = Math.max(tb.sheet.getLastColumn(), 1);
+  const row = tb.sheet.getLastRow() + 1;
+  if (row > tb.sheet.getMaxRows()) tb.sheet.insertRowsAfter(tb.sheet.getMaxRows(), 100);
+  const values = new Array(width).fill('');
+  // 核取方塊的欄位預設為未勾選
+  (def.checkbox || []).forEach(function (h) { values[tb.col[h]] = false; });
+  Object.keys(obj).forEach(function (h) { values[tb.col[h]] = obj[h]; });
+  // 純文字格式要在寫入前設定，否則寫入時就已經被轉換
+  (def.text || []).forEach(function (h) { tb.sheet.getRange(row, tb.col[h] + 1).setNumberFormat('@'); });
+  tb.sheet.getRange(row, 1, 1, width).setValues([values]);
+  applyRowValidation(tb.sheet, def, tb.col, row, 1);
+  return row;
+}
+
+/** 為資料列加上下拉選單與核取方塊 */
+function applyRowValidation(sheet, def, col, row, count) {
+  if (count < 1) return;
+  Object.keys(def.dropdown || {}).forEach(function (h) {
+    const rule = SpreadsheetApp.newDataValidation().requireValueInList(def.dropdown[h], true).setAllowInvalid(false).build();
+    sheet.getRange(row, col[h] + 1, count, 1).setDataValidation(rule);
+  });
+  // 不使用 insertCheckboxes：它會把既有的勾選全部清成未勾選（重新建立欄位時會清掉「作廢」）
+  const checkbox = SpreadsheetApp.newDataValidation().requireCheckbox().build();
+  (def.checkbox || []).forEach(function (h) {
+    sheet.getRange(row, col[h] + 1, count, 1).setDataValidation(checkbox);
+  });
+}
+
+/**
+ * 使用者輸入的文字以 = + - @ 開頭時，試算表會當成公式。
+ * 寫入前在最前面加上單引號，讓試算表當成純文字（單引號不會成為值的一部分）
+ */
+function safeCell(s) {
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+function formatTime(d) {
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'M/d HH:mm');
+}
+
+function toIso(v) {
+  return v instanceof Date && !isNaN(v.getTime()) ? v.toISOString() : null;
+}
+
+// ============================================================
+// 六、setup 與重新建立欄位（規格書第 9 節、第 9.6 節）
+// ============================================================
+
+/** 第一次執行：建立所有分頁、欄位、驗證與選單（GS-10） */
+function setup() {
+  buildStructure();
+  onOpen();
+  notify(t('GS-10'));
+}
+
+/**
+ * 建立或補上分頁、欄位、設定列、問句列與驗證。不刪除任何資料，可以重複執行
+ */
+function buildStructure() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  SHEET_DEFS.forEach(function (def) {
+    let sheet = ss.getSheetByName(def.name);
+    if (!sheet) sheet = ss.insertSheet(def.name);
+
+    // 只補上缺少的欄位，接在最後一欄之後，既有欄位不移動
+    const lastCol = sheet.getLastColumn();
+    const existing = lastCol ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+    const missing = def.headers.filter(function (h) { return existing.indexOf(h) < 0; });
+    if (missing.length) {
+      const start = (lastCol || 0) + 1;
+      if (start + missing.length - 1 > sheet.getMaxColumns()) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), start + missing.length - 1 - sheet.getMaxColumns());
+      }
+      sheet.getRange(1, start, 1, missing.length).setValues([missing]);
+    }
+    sheet.getRange(1, 1, 1, sheet.getLastColumn()).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+
+    // 純文字格式套用到整欄（格式不算內容，不影響新增列的位置）
+    const tb = readTable(def.name);
+    const maxRows = sheet.getMaxRows();
+    if (maxRows > 1) {
+      (def.text || []).forEach(function (h) {
+        sheet.getRange(2, tb.col[h] + 1, maxRows - 1, 1).setNumberFormat('@');
+      });
+    }
+    // 已有的資料列補上驗證
+    applyRowValidation(sheet, def, tb.col, 2, sheet.getLastRow() - 1);
+    if (def.hidden) sheet.hideSheet();
+  });
+
+  buildSettingRows();
+  buildPromptRows();
+
+  // 新試算表原有的空白分頁（工作表1）沒有資料時刪除，讓分頁只有規格書的 8 個
+  ss.getSheets().forEach(function (sh) {
+    if (!sheetDef(sh.getName()) && sh.getLastRow() === 0 && sh.getLastColumn() === 0 && ss.getSheets().length > SHEET_DEFS.length) {
+      ss.deleteSheet(sh);
+    }
+  });
+  ss.setActiveSheet(ss.getSheetByName('房間'));
+}
+
+/** 「設定」分頁：補上缺少的項目，預設、範圍、說明欄一律更新為程式的內容 */
+function buildSettingRows() {
+  const tb = readTable('設定');
+  const byLabel = {};
+  tb.rows.forEach(function (r, i) { byLabel[String(r[tb.col['項目']])] = tb.rowNumbers[i]; });
+  SETTING_DEFS.forEach(function (def) {
+    let row = byLabel[def.label];
+    if (!row) {
+      row = appendObject('設定', { '項目': def.label, '值': String(def.def) });
+    }
+    tb.sheet.getRange(row, tb.col['預設'] + 1).setValue(String(def.def));
+    tb.sheet.getRange(row, tb.col['範圍'] + 1).setValue(def.range);
+    tb.sheet.getRange(row, tb.col['說明'] + 1).setValue(t(def.help));
+    // 下拉選單只用在選項固定的項目。數字的項目可以自由輸入，超出範圍時由狀態欄提醒
+    if (def.map) {
+      const rule = SpreadsheetApp.newDataValidation().requireValueInList(Object.keys(def.map), true).setAllowInvalid(false).build();
+      tb.sheet.getRange(row, tb.col['值'] + 1).setDataValidation(rule);
+    }
+  });
+  readSettings(true);
+  tb.sheet.setColumnWidth(tb.col['說明'] + 1, 420);
+  tb.sheet.getRange(1, tb.col['說明'] + 1, tb.sheet.getMaxRows(), 1).setWrap(true);
+}
+
+/** 「問句」分頁：補上缺少的編號，編號與用途欄加上保護（只警告，D-118） */
+function buildPromptRows() {
+  const tb = readTable('問句');
+  const byId = {};
+  tb.rows.forEach(function (r, i) { byId[String(r[tb.col['編號']])] = tb.rowNumbers[i]; });
+  PROMPT_DEFS.forEach(function (def) {
+    let row = byId[def.id];
+    if (!row) row = appendObject('問句', { '編號': def.id, '用途': def.use, '方式': '網站預設' });
+    tb.sheet.getRange(row, tb.col['用途'] + 1).setValue(def.use);
+  });
+  const sheet = tb.sheet;
+  const last = sheet.getLastRow();
+  const rule = SpreadsheetApp.newDataValidation().requireValueInList(PROMPT_MODES, true).setAllowInvalid(false).build();
+  sheet.getRange(2, tb.col['方式'] + 1, last - 1, 1).setDataValidation(rule);
+  sheet.getRange(1, tb.col['中文'] + 1, sheet.getMaxRows(), 2).setWrap(true);
+  sheet.setColumnWidth(tb.col['中文'] + 1, 320);
+  sheet.setColumnWidth(tb.col['日語'] + 1, 320);
+
+  // 試算表的擁有者不受保護的限制，所以只設定「編輯前警告」（D-118）。重新建立時先移除舊的保護
+  sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function (p) {
+    if (p.getDescription() === 'tokaido-prompt-ids') p.remove();
+  });
+  [tb.col['編號'], tb.col['用途']].forEach(function (c) {
+    sheet.getRange(1, c + 1, last, 1).protect().setDescription('tokaido-prompt-ids').setWarningOnly(true);
+  });
+  checkAllPrompts();
+}
+
+/** 在試算表中顯示提示。從編輯器執行而無法顯示對話框時，改用右下角的提示 */
+function notify(message) {
+  try {
+    SpreadsheetApp.getUi().alert(t('GS-01'), message, SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (err) {
+    SpreadsheetApp.getActiveSpreadsheet().toast(message, t('GS-01'), 10);
+  }
+}
+
+// ============================================================
+// 七、簡易觸發程序
+// ============================================================
+
+/** 開啟試算表時加上自訂選單「Tokaido 管理」（GS-01 至 GS-08） */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu(t('GS-01'))
+    .addItem(t('GS-02'), 'menuNewRoom')
+    .addItem(t('GS-03'), 'menuStartGame')
+    .addItem(t('GS-04'), 'menuEndEarly')
+    .addItem(t('GS-05'), 'menuCloseRoom')
+    .addSeparator()
+    .addItem(t('GS-06'), 'menuUnlock')
+    .addItem(t('GS-07'), 'menuClearReflections')
+    .addSeparator()
+    .addItem(t('GS-08'), 'menuRebuild')
+    .addToUi();
+}
+
+/**
+ * 教師編輯「設定」或「問句」分頁時，檢查被編輯的列（規格書第 9.1.3 節第三點）。
+ * 手機的試算表 App 是否執行，列入 P2-8 實測
+ */
+function onEdit(e) {
+  try {
+    const sheet = e.range.getSheet();
+    const name = sheet.getName();
+    if (name !== '設定' && name !== '問句') return;
+    for (let row = e.range.getRow(); row <= e.range.getLastRow(); row++) {
+      if (row < 2) continue;
+      if (name === '設定') checkSettingRow(sheet, row);
+      else checkPromptRow(sheet, row);
+    }
+  } catch (err) {
+    // 簡易觸發程序的錯誤不顯示給教師，開始遊戲時會全部重新檢查
+  }
+}
+
+// ============================================================
+// 八、自訂選單（規格書第 9.6 節）
+// ============================================================
+
+/**
+ * 選單操作的共通流程：取得鎖、執行、處理錯誤。
+ * 取不到鎖時顯示 GS-17，其他錯誤顯示 GS-18
+ */
+function menuRun(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    notify(t('GS-17'));
+    return;
+  }
+  try {
+    fn(SpreadsheetApp.getUi());
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : err);
+    notify(t('GS-18'));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 輸入框。按取消或關閉時回傳 null */
+function ask(ui, message) {
+  const res = ui.prompt(t('GS-01'), message, ui.ButtonSet.OK_CANCEL);
+  if (res.getSelectedButton() !== ui.Button.OK) return null;
+  return res.getResponseText().trim();
+}
+
+/** 確認對話框。按確定時回傳 true */
+function confirmDialog(ui, message) {
+  return ui.alert(t('GS-01'), message, ui.ButtonSet.OK_CANCEL) === ui.Button.OK;
+}
+
+/**
+ * 請教師選擇房間（GS-12 至 GS-16）。allowed 為可以操作的狀態（英文），省略時全部可以。
+ * 回傳房間的列資料，取消或不符時回傳 null（已顯示提示）
+ */
+function chooseRoom(ui, allowed) {
+  const rooms = listRooms();
+  const usable = rooms.filter(function (r) { return !allowed || allowed.indexOf(r.status) >= 0; });
+  if (!usable.length) {
+    notify(t('GS-13'));
+    return null;
+  }
+  const text = usable.map(function (r) { return r.code + '（' + STATUS_ZH[r.status] + '）'; }).join('、');
+  const input = ask(ui, t('GS-12', { text: text }));
+  if (input === null) {
+    notify(t('GS-16'));
+    return null;
+  }
+  const code = input.toUpperCase();
+  const room = rooms.filter(function (r) { return r.code === code; })[0];
+  if (!room) {
+    notify(t('GS-14', { room: input }));
+    return null;
+  }
+  if (allowed && allowed.indexOf(room.status) < 0) {
+    notify(t('GS-15', { room: room.code, status: STATUS_ZH[room.status] || room.statusRaw }));
+    return null;
+  }
+  return room;
+}
+
+/** 「房間」分頁的全部房間 */
+function listRooms() {
+  const tb = readTable('房間');
+  return tb.rows.map(function (r, i) {
+    const raw = String(r[tb.col['狀態']]);
+    return { code: String(r[tb.col['房間碼']]).trim(), status: STATUS_EN[raw] || null, statusRaw: raw, row: tb.rowNumbers[i] };
+  }).filter(function (r) { return r.code; });
+}
+
+/** 開新房間（GS-20） */
+function menuNewRoom() {
+  menuRun(function () {
+    const used = listRooms().map(function (r) { return r.code; });
+    let code;
+    do {
+      code = '';
+      for (let i = 0; i < 5; i++) code += ROOM_CHARS.charAt(Math.floor(Math.random() * ROOM_CHARS.length));
+    } while (used.indexOf(code) >= 0);
+    appendObject('房間', { '房間碼': code, '桌數': 1, '狀態': STATUS_ZH.ready, '建立時間': new Date() });
+    notify(t('GS-20', { room: code }));
+  });
+}
+
+/** 開始遊戲（GS-21 至 GS-24） */
+function menuStartGame() {
+  menuRun(function (ui) {
+    const room = chooseRoom(ui, ['ready']);
+    if (!room) return;
+    const check = checkAllPrompts();
+    const summary = t('GS-22', { custom: check.custom, 'default': check.def, n: check.warn });
+    if (!confirmDialog(ui, t('GS-21', { room: room.code }) + '\n\n' + summary)) {
+      notify(t('GS-16'));
+      return;
+    }
+    if (!joinedTeams(room.code).length && !confirmDialog(ui, t('GS-23'))) {
+      notify(t('GS-16'));
+      return;
+    }
+    setRoomCell(room.row, '狀態', STATUS_ZH.playing);
+    applyTransitions(room.code);
+    notify(t('GS-24', { room: room.code }));
+  });
+}
+
+/** 提前結束（GS-25、GS-26） */
+function menuEndEarly() {
+  menuRun(function (ui) {
+    const room = chooseRoom(ui, ['playing']);
+    if (!room) return;
+    if (!confirmDialog(ui, t('GS-25', { room: room.code }))) {
+      notify(t('GS-16'));
+      return;
+    }
+    setRoomCell(room.row, '狀態', STATUS_ZH.reflecting);
+    applyTransitions(room.code);
+    notify(t('GS-26', { room: room.code }));
+  });
+}
+
+/** 關閉房間（GS-27、GS-28） */
+function menuCloseRoom() {
+  menuRun(function (ui) {
+    const room = chooseRoom(ui, ['ready', 'playing', 'reflecting']);
+    if (!room) return;
+    if (!confirmDialog(ui, t('GS-27', { room: room.code }))) {
+      notify(t('GS-16'));
+      return;
+    }
+    setRoomCell(room.row, '狀態', STATUS_ZH.closed);
+    applyTransitions(room.code);
+    notify(t('GS-28', { room: room.code }));
+  });
+}
+
+/** 解除交接碼鎖定（GS-29 至 GS-32） */
+function menuUnlock() {
+  menuRun(function (ui) {
+    const room = chooseRoom(ui);
+    if (!room) return;
+    const tb = readTable('組別');
+    const locked = [];
+    tb.rows.forEach(function (r, i) {
+      if (String(r[tb.col['房間碼']]) === room.code && Number(r[tb.col['交接碼錯誤次數']]) >= CLAIM_LIMIT) {
+        locked.push({ team: String(r[tb.col['組別']]), row: tb.rowNumbers[i] });
+      }
+    });
+    if (!locked.length) {
+      notify(t('GS-30', { room: room.code }));
+      return;
+    }
+    const names = locked.map(function (x) { return TEAM_NAME_IDS[x.team] ? teamName(x.team) : x.team; });
+    const input = ask(ui, t('GS-29', { text: names.join('、') }));
+    if (input === null) {
+      notify(t('GS-16'));
+      return;
+    }
+    const target = locked.filter(function (x, i) { return names[i] === input || x.team === input; })[0];
+    if (!target) {
+      notify(t('GS-31', { team: input }));
+      return;
+    }
+    tb.sheet.getRange(target.row, tb.col['交接碼錯誤次數'] + 1).setValue(0);
+    tb.sheet.getRange(target.row, tb.col['解除鎖定'] + 1).setValue(false);
+    invalidateRoom(room.code);
+    notify(t('GS-32', { team: TEAM_NAME_IDS[target.team] ? teamName(target.team) : target.team }));
+  });
+}
+
+/** 清除這個房間的反思（GS-33 至 GS-36）：先封存再移除，並解除反思模式的鎖定（D-32） */
+function menuClearReflections() {
+  menuRun(function (ui) {
+    const room = chooseRoom(ui);
+    if (!room) return;
+    const tb = readTable('反思');
+    const mine = [];
+    tb.rows.forEach(function (r, i) {
+      if (String(r[tb.col['房間碼']]) === room.code) mine.push({ values: r, row: tb.rowNumbers[i] });
+    });
+    if (!mine.length) {
+      notify(t('GS-35', { room: room.code }));
+      return;
+    }
+    let last = null;
+    mine.forEach(function (x) {
+      const d = x.values[tb.col['最後修改時間']];
+      if (d instanceof Date && (!last || d > last)) last = d;
+    });
+    const input = ask(ui, t('GS-33', { room: room.code, n: mine.length, time: last ? formatTime(last) : '' }));
+    if (input === null) {
+      notify(t('GS-16'));
+      return;
+    }
+    if (input.toUpperCase() !== room.code) {
+      notify(t('GS-34'));
+      return;
+    }
+    const now = new Date();
+    mine.forEach(function (x) {
+      const obj = { '封存時間': now };
+      REFLECTION_HEADERS.forEach(function (h) {
+        const v = x.values[tb.col[h]];
+        obj[h] = typeof v === 'string' ? safeCell(v) : v;
+      });
+      appendObject('反思封存', obj);
+    });
+    // 由下往上刪除，列號才不會錯位
+    mine.map(function (x) { return x.row; }).sort(function (a, b) { return b - a; }).forEach(function (row) {
+      tb.sheet.deleteRow(row);
+    });
+    setRoomCell(room.row, '反思模式', '');
+    invalidateRoom(room.code);
+    notify(t('GS-36', { n: mine.length }));
+  });
+}
+
+/** 重新建立欄位（GS-11） */
+function menuRebuild() {
+  menuRun(function () {
+    buildStructure();
+    notify(t('GS-11'));
+  });
+}
+
+// ============================================================
+// 九、房間的狀態轉換（規格書第 9.5 節）
+// ============================================================
+
+// 交接碼錯誤達這個次數時鎖定（規格書第 9.3 節第六點）
+const CLAIM_LIMIT = 5;
+
+/** 這個房間已加入的組，依加入順序排列 */
+function joinedTeams(code) {
+  const tb = readTable('組別');
+  return tb.rows
+    .filter(function (r) { return String(r[tb.col['房間碼']]) === code && TEAMS.indexOf(String(r[tb.col['組別']])) >= 0; })
+    .sort(function (a, b) { return Number(a[tb.col['加入順序']]) - Number(b[tb.col['加入順序']]); })
+    .map(function (r) { return String(r[tb.col['組別']]); });
+}
+
+function setRoomCell(row, header, value) {
+  const tb = readTable('房間');
+  tb.sheet.getRange(row, tb.col[header] + 1).setValue(value);
+}
+
+function parseJson(s, fallback) {
+  try {
+    const v = JSON.parse(String(s || ''));
+    return v && typeof v === 'object' ? v : fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+/** 洗牌（Fisher-Yates）。出發順序以已加入的組隨機排列（D-57） */
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = a[i];
+    a[i] = a[j];
+    a[j] = tmp;
+  }
+  return a;
+}
+
+/**
+ * 依「房間」分頁目前的狀態，補上狀態轉換需要的欄位，回傳房間的資料。
+ * 教師可能用選單改狀態，也可能直接改下拉選單（手機），兩種都在這裡處理。
+ * 呼叫者必須已經取得鎖。找不到房間時回傳 null
+ */
+function applyTransitions(code) {
+  const tb = readTable('房間');
+  const i = tb.rows.findIndex(function (r) { return String(r[tb.col['房間碼']]).trim() === code; });
+  if (i < 0) return null;
+  const row = tb.rowNumbers[i];
+  const r = tb.rows[i];
+  const c = tb.col;
+  const cell = function (h) { return tb.sheet.getRange(row, c[h] + 1); };
+  const now = new Date();
+  let status = STATUS_EN[String(r[c['狀態']])] || 'ready';
+
+  // 一、準備中 → 遊戲中：以「開始時間」空白判斷是否第一次開始。
+  //    反思中改回遊戲中時已有開始時間，不會重新複製設定與問句
+  if (status === 'playing' && !(r[c['開始時間']] instanceof Date)) {
+    if (!String(r[c['出發順序']]).trim()) {
+      r[c['出發順序']] = shuffle(joinedTeams(code)).join(',');
+      cell('出發順序').setValue(r[c['出發順序']]);
+    }
+    r[c['遊戲設定']] = JSON.stringify(readSettings(true));
+    r[c['問句']] = JSON.stringify(checkAllPrompts().prompts);
+    r[c['開始時間']] = now;
+    cell('遊戲設定').setValue(r[c['遊戲設定']]);
+    cell('問句').setValue(r[c['問句']]);
+    cell('開始時間').setValue(now);
+  }
+
+  // 四、反思中 → 遊戲中（教師改回）：反思開始時間清空，下次轉為反思中時重新寫入
+  if (status === 'playing' && r[c['反思開始時間']] instanceof Date) {
+    r[c['反思開始時間']] = '';
+    cell('反思開始時間').setValue('');
+  }
+
+  // 二、三、轉為反思中：寫入反思開始時間，提交時限從這時起算
+  if (status === 'reflecting' && !(r[c['反思開始時間']] instanceof Date)) {
+    r[c['反思開始時間']] = now;
+    cell('反思開始時間').setValue(now);
+  }
+
+  // 五、反思中 → 已關閉（自動）：時限不為 0，且超過反思開始時間 ＋ 時限
+  const settings = parseJson(r[c['遊戲設定']], null) || readSettings(false);
+  const deadline = roomDeadline(r[c['反思開始時間']], settings);
+  if (status === 'reflecting' && deadline && now > deadline) {
+    status = 'closed';
+    r[c['狀態']] = STATUS_ZH.closed;
+    cell('狀態').setValue(STATUS_ZH.closed);
+  }
+
+  // 六、已關閉：寫入關閉時間，所有記錄員身分失效
+  if (status === 'closed' && !(r[c['關閉時間']] instanceof Date)) {
+    r[c['關閉時間']] = now;
+    cell('關閉時間').setValue(now);
+    expireRecorders(code, null);
+  }
+
+  // 反思模式的鎖定：房間沒有反思時清空（規格書第 9.1.1 節第二點）
+  if (String(r[c['反思模式']]).trim() && !roomHasReflections(code)) {
+    r[c['反思模式']] = '';
+    cell('反思模式').setValue('');
+  }
+
+  invalidateRoom(code);
+  return { row: row, status: status, values: r, col: c, settings: settings, deadline: deadline };
+}
+
+/** 提交時限的截止時刻。時限為 0、或還沒有反思開始時間時回傳 null */
+function roomDeadline(reflectStart, settings) {
+  const hours = Number(settings && settings.deadlineHours);
+  if (!(reflectStart instanceof Date) || !hours) return null;
+  return new Date(reflectStart.getTime() + hours * 3600 * 1000);
+}
+
+function roomHasReflections(code) {
+  const tb = readTable('反思');
+  return tb.rows.some(function (r) { return String(r[tb.col['房間碼']]) === code; });
+}
+
+/** 把記錄員的身分改為失效。team 為 null 時，整個房間都失效 */
+function expireRecorders(code, team) {
+  const tb = readTable('記錄員');
+  tb.rows.forEach(function (r, i) {
+    if (String(r[tb.col['房間碼']]) !== code) return;
+    if (team && String(r[tb.col['組別']]) !== team) return;
+    if (String(r[tb.col['狀態']]) !== '有效') return;
+    tb.sheet.getRange(tb.rowNumbers[i], tb.col['狀態'] + 1).setValue('失效');
+  });
+  const cache = CacheService.getScriptCache();
+  (team ? [team] : TEAMS).forEach(function (tm) { cache.remove('rec:' + code + ':' + tm); });
+}
+
+/** 清除房間的狀態與快照快取，下一次讀取時從試算表重建 */
+function invalidateRoom(code) {
+  CacheService.getScriptCache().removeAll(['status:' + code, 'snap:' + code]);
+}
