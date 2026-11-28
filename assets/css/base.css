@@ -271,7 +271,8 @@ html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
 .route-tools { display: flex; justify-content: space-between; align-items: center; padding: 0 0.9rem 0.25rem; }
 .route-seg { color: var(--c-tetsukon); font-weight: 700; }
 .route-scroll { overflow-x: auto; scrollbar-width: thin; scroll-padding: 0 2rem; }
-.route { display: flex; align-items: center; min-width: max-content; padding: 2.5rem 1rem; }
+/* isolation：讓位置之間的連線（z-index: -1）畫在路線的範圍內，不被頁面背景蓋住 */
+.route { display: flex; align-items: flex-start; min-width: max-content; padding: 2.5rem 1rem; isolation: isolate; }
 
 /* 一個位置：主圓點與（雙點時的）分支圓點 */
 .stop { position: relative; display: grid; justify-items: center; width: 4rem; }
@@ -318,7 +319,9 @@ html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
 /* 分支圓點：較小，畫在主圓點的上方或下方（route.json 的 side） */
 .stop-branch { position: absolute; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .stop-branch.is-up { top: -2.6rem; }
-.stop-branch.is-down { top: 3.1rem; }
+/* 分支在下方時，分支圓點緊接在主圓點下方，編號往下移，避免蓋住編號 */
+.stop-branch.is-down { top: 2.55rem; }
+.stop:has(> .stop-branch.is-down) .stop-dot { margin-bottom: 1.85rem; }
 .stop-branch::before { content: ""; width: 1rem; height: 1rem; border: 2px solid var(--c-tetsukon); border-radius: 50%; background: var(--c-gofun); }
 /* 2 或 3 組時不能停：淡色加斜線（第 5.3 節第二點） */
 .stop-branch[aria-disabled="true"] { cursor: not-allowed; }

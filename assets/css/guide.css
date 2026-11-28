@@ -260,7 +260,23 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 
 .board-figure { position: relative; margin: 0; padding: 1rem; }
 .board-figure svg { width: 100%; height: auto; }
-.board-frame { fill: none; stroke: var(--c-rikyu); stroke-width: 2; }
+.board-canvas { position: relative; }
+.board-figure svg { overflow: visible; }
+/* 配置圖的圖形：只用框線與淡色，不描繪卡面（D-05、D-06） */
+.board-plate { fill: var(--c-gofun); stroke: var(--c-rikyu); stroke-width: 2; }
+.board-bonus { fill: var(--c-neri); stroke: var(--c-rikyu); stroke-width: 1.5; }
+.board-shrine { fill: none; stroke: var(--c-shu); stroke-width: 2; }
+.board-slot { fill: var(--c-hakuji); stroke: var(--c-rikyu); stroke-width: 1.5; }
+.board-pile rect { fill: var(--c-hakuji); stroke: var(--c-rikyu); stroke-width: 1.5; }
+.board-pile .board-pile-under { fill: var(--c-neri); }
+.board-route { fill: none; stroke: var(--c-rikyu); stroke-width: 2.5; stroke-linejoin: round; }
+.board-spot { fill: var(--c-gofun); stroke: var(--c-tetsukon); stroke-width: 1.5; }
+.board-spot.is-double { fill: var(--c-tetsukon); }
+.board-end { fill: var(--c-gofun); stroke: var(--c-shu); stroke-width: 3; }
+.board-inn { fill: var(--c-gofun); stroke: var(--c-shu); stroke-width: 2.5; }
+.board-gate { fill: var(--c-gofun); stroke: var(--c-kokihi); stroke-width: 2.5; }
+.board-festival { fill: var(--c-shu); }
+.board-coin { fill: var(--c-neri); stroke: var(--c-kurotsurubami); stroke-width: 1.2; }
 .board-help { padding: 0 1.25rem 1rem; color: var(--c-kurotsurubami); font-size: 0.9375rem; }
 .board-detail:empty { display: none; }
 /* 熱點：圓形編號按鈕，點擊範圍 44px */

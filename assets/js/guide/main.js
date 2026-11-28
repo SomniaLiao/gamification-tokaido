@@ -167,7 +167,7 @@ async function start() {
   });
   appendBilingual(document.querySelector('.skip-link'), strings['UI-11']);
 
-  const [guide, config, learn, souvenirs, meals, concepts, prompts] = await Promise.all([
+  const [guide, config, learn, souvenirs, meals, concepts, prompts, route] = await Promise.all([
     loadOptional(`${base}guide.json`),
     loadOptional(`${base}config.json`),
     loadOptional(`${base}learn.json`),
@@ -175,6 +175,7 @@ async function start() {
     loadOptional(`${base}meals.json`),
     loadOptional(`${base}concepts.json`),
     loadOptional(`${base}prompts.json`),
+    loadOptional(`${base}route.json`),
   ]);
 
   renderHeader(strings, config?.updated);
@@ -193,6 +194,7 @@ async function start() {
         meals: new Map((meals?.cards ?? []).map((card) => [card.id, card])),
         concepts: concepts?.concepts ?? null,
         prompts: prompts?.prompts ?? null,
+        route,
       },
       ...collectTitles(guide.chapters),
     };

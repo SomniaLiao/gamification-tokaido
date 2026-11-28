@@ -1,5 +1,5 @@
 // 桌面配置圖（說明頁第 1 章，規格書第 4.2.1 節、D-31）。
-// P1-3：兩種模式、熱點按鈕、說明、擺設步驟的切換。圖板的線條與熱點座標於 P1-5 完成。
+// 兩種模式（認識桌面、一起擺設）、熱點按鈕、說明、擺設步驟，以及圖板的原創示意圖。
 
 import { appendBilingual, appendChapterTitle, attributeText, fillText, LANG_EVENT } from './i18n.js';
 import { safeAnchor } from './paths.js';
@@ -26,17 +26,124 @@ function optionalBadge(when, strings) {
   return badge;
 }
 
-// 圖板的外框。P1-5 改為 board-svg 的完整繪製
-function drawBoard() {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 640 260');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const frame = document.createElementNS(SVG_NS, 'rect');
-  for (const [key, value] of Object.entries({ x: 70, y: 80, width: 500, height: 110, rx: 8, class: 'board-frame' })) {
-    frame.setAttribute(key, String(value));
+// ---------- 配置圖的繪製（規格書第 4.2.1 節、D-05、D-06） ----------
+// 依圖板照片的配置以簡單的圖形重新繪製，不描繪卡面與插圖。
+// 圖的座標系為 1000×460。圖板占中央，獎賞卡、錢幣、各組的起始錢幣在圖板外。
+// 熱點的座標（百分比）在 guide.json，與這裡的配置一致（D-109）。
+
+export const BOARD_VIEW = { width: 1000, height: 460 };
+
+// 圖板照片（寬 2000、圖板上緣 205）換算成配置圖的座標
+const mapX = (x) => 20 + x * 0.48;
+const mapY = (y) => 70 + (y - 205) * 0.46;
+
+// 路線經過的點（照片座標），每段從旅館到旅館
+const ROUTE_TRACE = [
+  [[105, 620], [155, 622], [220, 605], [255, 606], [295, 625], [330, 640], [365, 660], [400, 688], [435, 688], [470, 665], [500, 635], [535, 590], [580, 540]],
+  [[580, 540], [635, 572], [690, 600], [725, 628], [755, 655], [790, 690], [815, 712], [845, 750], [875, 762], [910, 760], [940, 758], [970, 748], [1020, 730]],
+  [[1020, 730], [1065, 725], [1095, 722], [1125, 716], [1155, 710], [1185, 705], [1215, 690], [1250, 662], [1275, 645], [1305, 632], [1330, 605], [1380, 567], [1410, 560], [1455, 545]],
+  [[1455, 545], [1500, 532], [1530, 527], [1560, 510], [1590, 495], [1625, 470], [1670, 446], [1700, 440], [1740, 436], [1770, 440], [1805, 438], [1845, 405], [1895, 350]],
+].map((points) => points.map(([x, y]) => [mapX(x), mapY(y)]));
+
+function svgNode(tag, attributes, className) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+  if (className) node.setAttribute('class', className);
+  return node;
+}
+
+// 折線上依弧長等距取 count 個點（不含兩端）
+function pointsAlong(points, count) {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i += 1) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    lengths.push(lengths[i - 1] + Math.hypot(x2 - x1, y2 - y1));
   }
-  svg.append(frame);
+  const total = lengths[lengths.length - 1];
+  const result = [];
+  for (let k = 1; k <= count; k += 1) {
+    const target = (total * k) / (count + 1);
+    let i = 1;
+    while (lengths[i] < target) i += 1;
+    const ratio = (target - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    result.push([x1 + (x2 - x1) * ratio, y1 + (y2 - y1) * ratio]);
+  }
+  return result;
+}
+
+// 旅館：朱色的小印章（與路線圖的宿場印章相同的意象）
+function innMark(x, y) {
+  return svgNode('rect', { x: x - 11, y: y - 11, width: 22, height: 22, rx: 2, transform: `rotate(-4 ${x} ${y})` }, 'board-inn');
+}
+
+// 牌疊：圓角的長方形，背面朝上
+function pile(cx, cy, w, h) {
+  const group = svgNode('g', {}, 'board-pile');
+  group.append(svgNode('rect', { x: cx - w / 2 + 3, y: cy - h / 2 + 3, width: w, height: h, rx: 4 }, 'board-pile-under'));
+  group.append(svgNode('rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 4 }));
+  return group;
+}
+
+function coin(cx, cy, r = 9) {
+  return svgNode('circle', { cx, cy, r }, 'board-coin');
+}
+
+// route：route.json。gateAfter：関所插在哪一格之後（說明頁為預設值）
+export function drawBoard(route, { gateAfter = '4-06' } = {}) {
+  const svg = svgNode('svg', { viewBox: `0 0 ${BOARD_VIEW.width} ${BOARD_VIEW.height}`, 'aria-hidden': 'true', focusable: 'false' });
+
+  // 圖板外：獎賞卡 7 張（正面朝上）
+  for (let i = 0; i < 7; i += 1) svg.append(svgNode('rect', { x: 655 + i * 46, y: 12, width: 38, height: 48, rx: 4 }, 'board-bonus'));
+  // 圖板
+  svg.append(svgNode('rect', { x: 20, y: 70, width: 960, height: 308, rx: 10 }, 'board-plate'));
+  // 神社的捐獻區：大圓與五個格子
+  svg.append(svgNode('circle', { cx: 135, cy: 122, r: 24 }, 'board-shrine'));
+  for (let i = 0; i < 5; i += 1) svg.append(svgNode('circle', { cx: 68 + i * 33, cy: 170, r: 12 }, 'board-slot'));
+  // 特產、溫泉、邂逅、膳食的牌疊（圖板上的位置）
+  for (const x of [375, 442, 507, 574]) svg.append(pile(x, 155, 46, 62));
+  // 全景照：稻田、山、海三疊
+  for (const x of [800, 867, 934]) svg.append(pile(x, 302, 52, 66));
+
+  // 路線：各段依落腳地的數量等距放圓點
+  const spotPoints = {};
+  ROUTE_TRACE.forEach((points, index) => {
+    const seg = index + 1;
+    svg.append(svgNode('polyline', { points: points.map((p) => p.join(',')).join(' ') }, 'board-route'));
+    const spots = route.spots.filter((spot) => spot.seg === seg).sort((a, b) => a.seq - b.seq);
+    pointsAlong(points, spots.length).forEach(([x, y], i) => {
+      spotPoints[spots[i].id] = [x, y];
+      svg.append(svgNode('circle', { cx: x, cy: y, r: 5 }, spots[i].double ? 'board-spot is-double' : 'board-spot'));
+    });
+  });
+  // 旅館與京都、江戶
+  ROUTE_TRACE.forEach((points, index) => {
+    if (index === 0) svg.append(svgNode('circle', { cx: points[0][0], cy: points[0][1], r: 12 }, 'board-end'));
+    const [x, y] = points[points.length - 1];
+    svg.append(index === 3 ? svgNode('circle', { cx: x, cy: y, r: 12 }, 'board-end') : innMark(x, y));
+  });
+  // 関所（V2）：插在 gateAfter 與下一格之間
+  const after = route.spots.find((spot) => spot.id === gateAfter);
+  const next = after && route.spots.find((spot) => spot.seq === after.seq + 1);
+  if (after && next) {
+    const [x1, y1] = spotPoints[after.id];
+    const [x2, y2] = spotPoints[next.id];
+    const gx = (x1 + x2) / 2;
+    const gy = (y1 + y2) / 2;
+    svg.append(svgNode('rect', { x: gx - 7, y: gy - 7, width: 14, height: 14 }, 'board-gate'));
+  }
+  // 祭り膳的代用物（V4）：第 2 間旅館旁的小菱形
+  const [fx, fy] = ROUTE_TRACE[1][ROUTE_TRACE[1].length - 1];
+  svg.append(svgNode('rect', { x: fx + 24, y: fy - 22, width: 14, height: 14, transform: `rotate(45 ${fx + 31} ${fy - 15})` }, 'board-festival'));
+
+  // 圖板外：錢幣備用庫、各組的起始錢幣
+  for (const [x, y] of [[90, 412], [108, 405], [126, 414], [100, 428], [118, 430]]) svg.append(coin(x, y));
+  for (let i = 0; i < 5; i += 1) {
+    svg.append(coin(290 + i * 30, 418, 8));
+    svg.append(coin(290 + i * 30, 412, 8));
+  }
   return svg;
 }
 
@@ -88,7 +195,10 @@ export function renderBoard(block, context) {
 
   // ---------- 圖與熱點 ----------
   const figure = element('figure', 'board-figure');
-  figure.append(drawBoard());
+  // 圖與熱點放在同一個容器，熱點的百分比座標才會對齊圖上的位置
+  const canvas = element('div', 'board-canvas');
+  canvas.append(drawBoard(context.data.route ?? { spots: [] }, { gateAfter: vars.gateAfter }));
+  figure.append(canvas);
   const buttons = new Map();
   for (const spot of hotspots) {
     const button = element('button', 'hotspot');
@@ -101,7 +211,7 @@ export function renderBoard(block, context) {
     const num = element('span');
     num.textContent = circled(spot.n);
     button.append(num);
-    figure.append(button);
+    canvas.append(button);
     buttons.set(spot.id, button);
   }
 
