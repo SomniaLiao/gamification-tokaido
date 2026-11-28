@@ -1375,3 +1375,437 @@ function actionHost(req) {
 // 動作的對照表。寫入的動作見第十四節
 const GET_ACTIONS = { state: actionState, host: actionHost };
 const POST_ACTIONS = { state: actionState };
+
+// ============================================================
+// 十四、記錄員的身分（規格書第 10.4 節、第 12.2 節）
+// ============================================================
+
+/** 新的身分字串：兩次 getUuid 組成，去掉連字號為 64 個十六進位字元 */
+function newToken() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+}
+
+/**
+ * 交接碼：身分字串的 SHA-256 雜湊取前 8 個十六進位字元轉為整數，除以 10,000 的餘數，補足 4 位。
+ * 前端以身分字串算出，伺服器以保存的雜湊算出，兩者相同（規格書第 10.4 節第一點）
+ */
+function handoffCode(hash) {
+  return ('000' + (parseInt(hash.slice(0, 8), 16) % 10000)).slice(-4);
+}
+
+/**
+ * 各組有效的記錄員身分雜湊，快取 6 小時，沒有記錄員的組存為「-」。
+ * 任何一組的快取被清除時，從「記錄員」分頁重讀整個房間
+ */
+function recorderHashes(code) {
+  const keys = TEAMS.map(function (tm) { return 'rec:' + code + ':' + tm; });
+  const got = cache().getAll(keys);
+  if (keys.every(function (k) { return typeof got[k] === 'string'; })) {
+    const out = {};
+    TEAMS.forEach(function (tm, i) { if (got[keys[i]] !== '-') out[tm] = got[keys[i]]; });
+    return out;
+  }
+  const tb = readTable('記錄員');
+  const out = {};
+  tb.rows.forEach(function (r) {
+    if (String(r[tb.col['房間碼']]) === code && String(r[tb.col['狀態']]) === '有效') {
+      out[String(r[tb.col['組別']])] = String(r[tb.col['身分雜湊']]);
+    }
+  });
+  const put = {};
+  TEAMS.forEach(function (tm, i) { put[keys[i]] = out[tm] || '-'; });
+  cache().putAll(put, SIX_HOURS);
+  return out;
+}
+
+/** 以身分字串找出所屬的組。不符時回 token_invalid（E-301） */
+function recorderTeam(code, token) {
+  const hash = sha256(needToken(token));
+  const hashes = recorderHashes(code);
+  const team = TEAMS.filter(function (tm) { return hashes[tm] === hash; })[0];
+  if (!team) throw new ApiError('token_invalid');
+  return team;
+}
+
+/** 產生新的記錄員。同組原有的身分全部失效（同一組別只能有一個有效的記錄員，規格書第 9.3 節第七點） */
+function addRecorder(code, team) {
+  expireRecorders(code, team);
+  const token = newToken();
+  appendObject('記錄員', { '房間碼': code, '組別': team, '身分雜湊': sha256(token), '建立時間': new Date(), '狀態': '有效' });
+  cache().remove('rec:' + code + ':' + team);
+  beat(code, team);
+  return token;
+}
+
+// ============================================================
+// 十五、紀錄的格式檢查（規格書第 9.2.3 節、第 9.3 節第三點）
+// ============================================================
+
+const RE_SPOT = /^[1-4]-\d{2}$/;
+const RE_INN = /^INN-[1-4]$/;   // 抵達的旅館。京都 INN-0 是起點，不會成為目的地
+const RE_CARD = /^V\d{2}$/;
+const RE_MEAL = /^M\d{2}$/;
+const KINDS = ['move', 'edit', 'supplement', 'reposition', 'adjust', 'reconcile'];
+const CORRECTION_KINDS = ['edit', 'supplement', 'reposition', 'adjust'];
+const TEXT_MAX = { record: 2000, draft: 2000, reflect: 1000 };
+
+function isPlainObject(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** 物件的鍵必須剛好是 keys（順序不拘） */
+function hasKeys(obj, keys) {
+  const own = Object.keys(obj);
+  return own.length === keys.length && keys.every(function (k) { return Object.prototype.hasOwnProperty.call(obj, k); });
+}
+
+function isInt(v, min, max) {
+  return typeof v === 'number' && Math.floor(v) === v && v >= min && v <= max;
+}
+
+/** 行動 act 的格式（規格書第 9.2.3 節的第二個表）。伺服器不判斷這個行動是否符合該位置的種類 */
+function validAct(act) {
+  if (!isPlainObject(act)) return false;
+  const k = Object.keys(act);
+  if (!k.length) return true;  // 農家、稻田、山、海
+  if (hasKeys(act, ['buy'])) {
+    return Array.isArray(act.buy) && act.buy.length <= 3 && act.buy.every(function (c) { return typeof c === 'string' && RE_CARD.test(c); });
+  }
+  if (hasKeys(act, ['value'])) return act.value === 2 || act.value === 3;
+  if (hasKeys(act, ['none'])) return act.none === true;
+  if (hasKeys(act, ['donate'])) return isInt(act.donate, 1, 3);
+  if (hasKeys(act, ['meal'])) return typeof act.meal === 'string' && (RE_MEAL.test(act.meal) || act.meal === 'skip' || act.meal === 'festival');
+  if (hasKeys(act, ['enc', 'card'])) return act.enc === 'shokunin' && typeof act.card === 'string' && RE_CARD.test(act.card);
+  if (hasKeys(act, ['enc', 'pano'])) return act.enc === 'annaibito' && ['rice', 'mountain', 'sea'].indexOf(act.pano) >= 0;
+  if (hasKeys(act, ['enc'])) return ['samurai', 'kuge', 'miko'].indexOf(act.enc) >= 0;
+  return false;
+}
+
+/** move 與 edit 的內容：停在関所時 at 為 GATE、act 為 null */
+function validMoveBody(at, body) {
+  if (!hasKeys(body, ['gate', 'act'])) return false;
+  if ([null, 'pay', 'stop', 'free'].indexOf(body.gate) < 0) return false;
+  if (at === 'GATE') return body.gate === 'stop' && body.act === null;
+  return (RE_SPOT.test(at) || RE_INN.test(at)) && validAct(body.act);
+}
+
+/**
+ * 檢查一筆紀錄，回傳整理後的紀錄。格式不符時回 bad_request（E-401），過長時回 too_long（E-403）
+ */
+function checkRecord(rec) {
+  const bad = function () { throw new ApiError('bad_request'); };
+  if (!isPlainObject(rec)) bad();
+  if (typeof rec.id !== 'string' || !RE_ID22.test(rec.id)) bad();
+  if (KINDS.indexOf(rec.kind) < 0) bad();
+  if (typeof rec.at !== 'string') bad();
+  const body = rec.body;
+  if (!isPlainObject(body)) bad();
+  const at = rec.at;
+  let target = null;
+  let valid = false;
+  switch (rec.kind) {
+    case 'move':
+      valid = validMoveBody(at, body);
+      break;
+    case 'edit':
+      // 修改：target 為被修改的紀錄編號
+      target = rec.target;
+      valid = typeof target === 'string' && RE_ID22.test(target) && validMoveBody(at, body);
+      break;
+    case 'supplement':
+      valid = (RE_SPOT.test(at) || RE_INN.test(at)) && hasKeys(body, ['act', 'newVisit']) &&
+        typeof body.newVisit === 'boolean' && validAct(body.act);
+      break;
+    case 'reposition':
+      valid = (RE_SPOT.test(at) || RE_INN.test(at) || at === 'GATE') && hasKeys(body, []);
+      break;
+    case 'adjust':
+      valid = RE_INN.test(at) && hasKeys(body, ['delta']) && isInt(body.delta, -3, 3) && body.delta !== 0;
+      break;
+    case 'reconcile':
+      valid = at === 'INN-4' && hasKeys(body, ['coins', 'counts']) && isInt(body.coins, 0, 999) &&
+        isPlainObject(body.counts) && Object.keys(body.counts).length <= 20 &&
+        Object.keys(body.counts).every(function (k) { return /^[A-Za-z]{1,20}$/.test(k) && isInt(body.counts[k], 0, 999); });
+      break;
+  }
+  if (rec.kind !== 'edit' && rec.target !== undefined && rec.target !== null) valid = false;
+  if (!valid) bad();
+  const json = JSON.stringify(body);
+  if (json.length > TEXT_MAX.record) throw new ApiError('too_long', { max: TEXT_MAX.record });
+  return { id: rec.id, kind: rec.kind, target: target, at: at, json: json };
+}
+
+// ============================================================
+// 十六、寫入的動作（規格書第 9.2.1 節、第 9.3 節）
+// ============================================================
+
+/** 房間的狀態必須在 allowed 之中。已關閉回 closed（E-203），其他回 not_playing（E-204、E-205） */
+function needStatus(st, allowed) {
+  if (allowed.indexOf(st.status) >= 0) return;
+  throw new ApiError(st.status === 'closed' ? 'closed' : 'not_playing');
+}
+
+/** 已經取得鎖時讀取房間的狀態（不再取一次鎖） */
+function statusLocked(code) {
+  const cached = cache().get('status:' + code);
+  return cached ? JSON.parse(cached) : refreshRoom(code).status;
+}
+
+/** 「組別」分頁中這一組的列 */
+function teamRow(code, team) {
+  const tb = readTable('組別');
+  const i = tb.rows.findIndex(function (r) { return String(r[tb.col['房間碼']]) === code && String(r[tb.col['組別']]) === team; });
+  return i < 0 ? null : { tb: tb, row: tb.rowNumbers[i], values: tb.rows[i] };
+}
+
+/** join：沒有記錄員時成為記錄員並取得身分字串，已有記錄員時成為同行者 */
+function actionJoin(req) {
+  const code = needRoom(req.room);
+  const team = needTeam(req.team);
+  needDevice(req.device);
+  return withLock(function () {
+    const st = statusLocked(code);
+    needStatus(st, ['ready', 'playing']);
+    if (recorderHashes(code)[team]) return { role: 'companion' };
+
+    if (!teamRow(code, team)) {
+      const joined = joinedTeams(code);
+      appendObject('組別', { '房間碼': code, '桌': 1, '組別': team, '加入順序': joined.length + 1, '交接碼錯誤次數': 0 });
+      // 開始遊戲後才加入的組，排在出發順序的最後（D-57）
+      if (st.status === 'playing' && st.order.indexOf(team) < 0) {
+        setRoomCell(st.row, '出發順序', st.order.concat([team]).join(','));
+      }
+    }
+    const token = addRecorder(code, team);
+    refreshRoom(code);
+    return { role: 'recorder', token: token };
+  });
+}
+
+/** poll：同 state，兼作記錄員的心跳，另附舊手機的未送出紀錄 */
+function actionPoll(req) {
+  const code = needRoom(req.room);
+  const team = recorderTeam(code, req.token);
+  beat(code, team);
+  const data = stateFor(code, team, req.rev, null);
+  const orphans = getLarge('orphan:' + code + ':' + team);
+  data.orphans = orphans ? JSON.parse(orphans) : [];
+  return data;
+}
+
+/** draft：草稿只存在快取，不寫進試算表（規格書第 10.3 節）。最多每 2 秒一次，超過的忽略 */
+function actionDraft(req) {
+  const code = needRoom(req.room);
+  needStatus(roomStatus(code), ['playing', 'reflecting']);
+  const team = recorderTeam(code, req.token);
+  if (req.draft !== null && !isPlainObject(req.draft)) throw new ApiError('bad_request');
+  const json = JSON.stringify(req.draft);
+  if (json.length > TEXT_MAX.draft) throw new ApiError('too_long', { max: TEXT_MAX.draft });
+  beat(code, team);
+  const key = 'draft:' + code + ':' + team;
+  const old = readDraft(code, team);
+  if (old && Date.now() - Date.parse(old.time) < 2000) return { ignored: true };
+  cache().put(key, JSON.stringify({ team: team, body: req.draft, time: new Date().toISOString() }), SIX_HOURS);
+  return {};
+}
+
+/**
+ * record：寫入一筆紀錄。紀錄編號重複時回 ok，不重複寫入（規格書第 9.3 節第五點）。
+ * 只能寫入身分字串所屬的組（第二點）
+ */
+function actionRecord(req) {
+  const code = needRoom(req.room);
+  const rec = checkRecord(req.rec);
+  return withLock(function () {
+    // 先檢查狀態：已關閉時所有身分都已失效，回 closed 比回 token_invalid 更容易理解
+    const st = statusLocked(code);
+    needStatus(st, ['playing']);
+    const team = recorderTeam(code, req.token);
+    if ((req.team !== undefined && req.team !== team) || (req.rec.team !== undefined && req.rec.team !== team)) {
+      throw new ApiError('wrong_team');
+    }
+    beat(code, team);
+
+    const tb = readTable('紀錄');
+    const c = tb.col;
+    let hasReconcile = false;
+    for (let i = 0; i < tb.rows.length; i++) {
+      const r = tb.rows[i];
+      if (String(r[c['房間碼']]) !== code) continue;
+      if (String(r[c['紀錄編號']]) === rec.id) {
+        return { time: toIso(r[c['伺服器時間']]), seq: tb.rowNumbers[i], duplicate: true };
+      }
+      if (String(r[c['組別']]) === team && String(r[c['種類']]) === 'reconcile' && r[c['作廢']] !== true) hasReconcile = true;
+    }
+    // 對帳完成後拒收修正（D-85）
+    if (hasReconcile && CORRECTION_KINDS.indexOf(rec.kind) >= 0) throw new ApiError('reconciled');
+
+    const now = new Date();
+    const seq = appendObject('紀錄', {
+      '房間碼': code, '桌': 1, '紀錄編號': rec.id, '組別': team, '種類': rec.kind,
+      '對象紀錄': rec.target || '', '位置': rec.at, '內容': rec.json, '伺服器時間': now,
+    });
+
+    if (rec.kind === 'reconcile') {
+      const tr = teamRow(code, team);
+      if (tr) tr.tb.sheet.getRange(tr.row, tr.tb.col['對帳完成時間'] + 1).setValue(now);
+      // 已加入的組全部對帳完成時，自動轉為反思中（規格書第 9.5 節第二點）
+      const snap = refreshRoom(code).snap;
+      if (snap.teams.length && snap.teams.every(function (tm) { return tm.reconciled; })) {
+        setRoomCell(st.row, '狀態', STATUS_ZH.reflecting);
+      }
+    }
+    refreshRoom(code);
+    return { time: now.toISOString(), seq: seq };
+  });
+}
+
+/**
+ * claim：以交接碼成為記錄員，舊的身分失效。錯誤 5 次後鎖定，直到教師勾選「解除鎖定」
+ * （規格書第 9.2.1 節、第 9.3 節第六點）
+ */
+function actionClaim(req) {
+  const code = needRoom(req.room);
+  const team = needTeam(req.team);
+  needDevice(req.device);
+  if (typeof req.code !== 'string' || !/^\d{4}$/.test(req.code)) throw new ApiError('bad_request');
+  return withLock(function () {
+    needStatus(statusLocked(code), ['playing', 'reflecting']);
+    const tr = teamRow(code, team);
+    if (!tr) throw new ApiError('code_wrong');
+    const c = tr.tb.col;
+    const cell = function (h) { return tr.tb.sheet.getRange(tr.row, c[h] + 1); };
+    let count = Number(tr.values[c['交接碼錯誤次數']]) || 0;
+    // 教師勾選「解除鎖定」：錯誤次數歸零並取消勾選（規格書第 9.1.2 節第四點）
+    if (tr.values[c['解除鎖定']] === true) {
+      count = 0;
+      cell('交接碼錯誤次數').setValue(0);
+      cell('解除鎖定').setValue(false);
+    }
+    if (count >= CLAIM_LIMIT) throw new ApiError('locked');
+
+    const hash = recorderHashes(code)[team];
+    if (!hash || handoffCode(hash) !== req.code) {
+      count += 1;
+      cell('交接碼錯誤次數').setValue(count);
+      invalidateRoom(code);
+      throw new ApiError(count >= CLAIM_LIMIT ? 'locked' : 'code_wrong');
+    }
+    cell('交接碼錯誤次數').setValue(0);
+    const token = addRecorder(code, team);
+    refreshRoom(code);
+    return { token: token };
+  });
+}
+
+/** takeover：記錄員超過接手門檻沒有聯繫時，同行者成為記錄員（規格書第 10.4 節第二點） */
+function actionTakeover(req) {
+  const code = needRoom(req.room);
+  const team = needTeam(req.team);
+  needDevice(req.device);
+  return withLock(function () {
+    const st = statusLocked(code);
+    needStatus(st, ['playing', 'reflecting']);
+    if (!teamRow(code, team)) throw new ApiError('bad_request');
+    if (recorderHashes(code)[team]) {
+      const b = Number(cache().get('beat:' + code + ':' + team));
+      if (!b) {
+        // 心跳不存在時視為剛聯繫
+        beat(code, team);
+        throw new ApiError('recorder_active');
+      }
+      const limit = Number(st.settings && st.settings.takeoverSeconds) || 60;
+      if ((Date.now() - b) / 1000 < limit) throw new ApiError('recorder_active');
+    }
+    const token = addRecorder(code, team);
+    refreshRoom(code);
+    return { token: token };
+  });
+}
+
+/**
+ * orphan：舊手機恢復後，把尚未送出的紀錄交給伺服器，保存在快取，由新記錄員選擇補登或捨棄
+ * （規格書第 10.4 節第三點）。舊身分必須曾經是這一組的記錄員
+ */
+function actionOrphan(req) {
+  const code = needRoom(req.room);
+  const team = needTeam(req.team);
+  const oldHash = sha256(needToken(req.oldToken));
+  if (!Array.isArray(req.recs) || !req.recs.length || req.recs.length > 50) throw new ApiError('bad_request');
+  const recs = req.recs.map(function (r) {
+    const x = checkRecord(r);
+    return { id: x.id, kind: x.kind, target: x.target, at: x.at, body: JSON.parse(x.json) };
+  });
+  return withLock(function () {
+    needStatus(statusLocked(code), ['playing']);
+    const tb = readTable('記錄員');
+    const known = tb.rows.some(function (r) {
+      return String(r[tb.col['房間碼']]) === code && String(r[tb.col['組別']]) === team && String(r[tb.col['身分雜湊']]) === oldHash;
+    });
+    if (!known) throw new ApiError('token_invalid');
+    const key = 'orphan:' + code + ':' + team;
+    const old = getLarge(key);
+    const list = old ? JSON.parse(old) : [];
+    recs.forEach(function (r) {
+      if (!list.some(function (x) { return x.id === r.id; })) list.push(r);
+    });
+    putLarge(key, JSON.stringify(list), SIX_HOURS);
+    return {};
+  });
+}
+
+/**
+ * reflect：送出或修改反思。已有反思時視為修改，更新最後修改時間與修改次數（規格書第 9.2.1 節、D-69）。
+ * 小組模式以記錄員的身分字串，個人模式以裝置代碼識別（D-84）
+ */
+function actionReflect(req) {
+  const code = needRoom(req.room);
+  const team = needTeam(req.team);
+  if (typeof req.text !== 'string' || !req.text.trim()) throw new ApiError('bad_request');
+  if (Array.from(req.text).length > TEXT_MAX.reflect) throw new ApiError('too_long', { max: TEXT_MAX.reflect });
+  return withLock(function () {
+    const st = statusLocked(code);
+    needStatus(st, ['reflecting']);
+    if (st.deadline && Date.now() > Date.parse(st.deadline)) throw new ApiError('deadline');
+
+    const individual = st.reflectMode === 'individual';
+    let devHash = '';
+    if (individual) {
+      devHash = sha256(needDevice(req.device));
+    } else {
+      if (recorderTeam(code, req.token) !== team) throw new ApiError('wrong_team');
+    }
+    const modeZh = individual ? '個人' : '小組';
+    const now = new Date();
+    const tb = readTable('反思');
+    const c = tb.col;
+    const i = tb.rows.findIndex(function (r) {
+      return String(r[c['房間碼']]) === code && String(r[c['組別']]) === team &&
+        String(r[c['模式']]) === modeZh && String(r[c['裝置代碼雜湊']]) === devHash;
+    });
+    if (i >= 0) {
+      const row = tb.rowNumbers[i];
+      tb.sheet.getRange(row, c['內容'] + 1).setValue(safeCell(req.text));
+      tb.sheet.getRange(row, c['最後修改時間'] + 1).setValue(now);
+      tb.sheet.getRange(row, c['修改次數'] + 1).setValue((Number(tb.rows[i][c['修改次數']]) || 0) + 1);
+    } else {
+      appendObject('反思', {
+        '房間碼': code, '組別': team, '模式': modeZh, '裝置代碼雜湊': devHash, '內容': safeCell(req.text),
+        '首次送出時間': now, '最後修改時間': now, '修改次數': 0,
+      });
+    }
+    // 第一則反思送出時鎖定反思模式（規格書第 9.1.1 節第二點）
+    if (!st.reflectLocked) setRoomCell(st.row, '反思模式', modeZh);
+    refreshRoom(code);
+    return { time: now.toISOString() };
+  });
+}
+
+POST_ACTIONS.join = actionJoin;
+POST_ACTIONS.poll = actionPoll;
+POST_ACTIONS.draft = actionDraft;
+POST_ACTIONS.record = actionRecord;
+POST_ACTIONS.claim = actionClaim;
+POST_ACTIONS.takeover = actionTakeover;
+POST_ACTIONS.orphan = actionOrphan;
+POST_ACTIONS.reflect = actionReflect;
