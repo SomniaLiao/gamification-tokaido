@@ -246,9 +246,9 @@ const renderers = {
       body.append(list);
     }
     const title = bilingual('h3', 'loc-card-title font-head', block.title, context);
-    // 関所只在 V2 開啟時出現。說明頁讀不到設定，一律顯示並標 UI-57（D-110）
+    // 関所只在 V2 開啟時出現。說明頁讀不到設定，一律顯示並標 UI-74（D-110）。UI-57 只用於擺設步驟
     if (block.when === 'v2' || block.when === 'v4') {
-      title.append(element('span', 'badge-optional', shortText(strings['UI-57'])));
+      title.append(element('span', 'badge-optional', shortText(strings['UI-74'])));
     }
     return element('article', 'loc-card', element('div', 'loc-card-icon', createIcon(block.kind)), title, body);
   },
