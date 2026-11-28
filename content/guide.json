@@ -245,7 +245,7 @@
               },
               "when": "always",
               "link": "#loc-inn",
-              "x": 57.4,
+              "x": 69.5,
               "y": 33.7
             },
             {
@@ -261,7 +261,7 @@
               },
               "when": "always",
               "link": "#loc-village",
-              "x": 37.5,
+              "x": 33.5,
               "y": 33.7
             },
             {
@@ -277,7 +277,7 @@
               },
               "when": "always",
               "link": "#loc-encounter",
-              "x": 50.7,
+              "x": 57.5,
               "y": 33.7
             },
             {
@@ -293,7 +293,7 @@
               },
               "when": "always",
               "link": "#loc-hotspring",
-              "x": 44.2,
+              "x": 45.5,
               "y": 33.7
             },
             {
@@ -387,7 +387,7 @@
               "when": "always",
               "link": "#loc-inn",
               "x": 29.8,
-              "y": 39.5
+              "y": 67
             },
             {
               "id": "G1-22",

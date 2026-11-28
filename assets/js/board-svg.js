@@ -103,7 +103,8 @@ export function drawBoard(route, { gateAfter = '4-06' } = {}) {
   svg.append(svgNode('circle', { cx: 135, cy: 122, r: 24 }, 'board-shrine'));
   for (let i = 0; i < 5; i += 1) svg.append(svgNode('circle', { cx: 68 + i * 33, cy: 170, r: 12 }, 'board-slot'));
   // 特產、溫泉、邂逅、膳食的牌疊（圖板上的位置）
-  for (const x of [375, 442, 507, 574]) svg.append(pile(x, 155, 46, 62));
+  // 間距 120：手機寬度時相鄰的編號不重疊，每個編號都點得到（D-116）
+  for (const x of [335, 455, 575, 695]) svg.append(pile(x, 155, 46, 62));
   // 全景照：稻田、山、海三疊
   for (const x of [800, 867, 934]) svg.append(pile(x, 302, 52, 66));
 
