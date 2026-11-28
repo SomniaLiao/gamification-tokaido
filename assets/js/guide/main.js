@@ -206,7 +206,14 @@ async function start() {
         intro.append(renderBlocks(chapter.blocks, context));
         article.append(intro);
       } else {
-        article.append(renderChapter(chapter, chapterNumber(chapter.id), context));
+        const section = renderChapter(chapter, chapterNumber(chapter.id), context);
+        // 第 4 章開頭註明「實際數值以老師的設定為準」（UI-40，規格書第 4.2 節第三點）
+        if (chapter.id === 'g4') {
+          const note = appendBilingual(document.createElement('p'), strings['UI-40'], 'span');
+          note.className = 'block chapter-lead';
+          section.querySelector('.chapter-title').after(note);
+        }
+        article.append(section);
       }
     }
     tocChapters = toTocChapters(guide.chapters);

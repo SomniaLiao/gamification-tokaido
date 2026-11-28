@@ -1313,7 +1313,8 @@
           },
           "phrases": [
             "PH-A04"
-          ]
+          ],
+          "when": "v2"
         },
         {
           "id": "G3-81",
@@ -1356,7 +1357,9 @@
           "text": {
             "zh": "美食團",
             "ja": "食道楽"
-          }
+          },
+          "variant": "v1",
+          "defaultOn": true
         },
         {
           "id": "G4-11",
@@ -1381,7 +1384,9 @@
           "text": {
             "zh": "箱根関所",
             "ja": "箱根関所"
-          }
+          },
+          "variant": "v2",
+          "defaultOn": true
         },
         {
           "id": "G4-21",
@@ -1415,7 +1420,9 @@
           "text": {
             "zh": "宿場祭り",
             "ja": "宿場祭り"
-          }
+          },
+          "variant": "v4",
+          "defaultOn": false
         },
         {
           "id": "G4-31",
@@ -1449,7 +1456,9 @@
           "text": {
             "zh": "倒數決策",
             "ja": "即断即決"
-          }
+          },
+          "variant": "v5",
+          "defaultOn": false
         },
         {
           "id": "G4-41",

@@ -105,6 +105,25 @@ html[data-lang-mode="both"] .chapter-title .t-ja { font-size: 0.75em; }
   scroll-margin-top: var(--anchor-gap);
 }
 html[data-lang-mode="both"] .section-title .t-ja { font-size: 0.85em; }
+/* 第 4 章：各變體的預設開關（D-110）。開啟為千歳緑、關閉為黒橡，另有文字，不只靠顏色 */
+.badge-default {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.05rem 0.6rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--font-body-zh);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+/* 標題字型的規則也會套到徽章裡的文字，所以這裡改回本文字型 */
+.font-head .badge-default :lang(zh-Hant-TW), .font-head .badge-optional :lang(zh-Hant-TW) { font-family: var(--font-body-zh); }
+.font-head .badge-default :lang(ja), .font-head .badge-optional :lang(ja) { font-family: var(--font-body-ja); }
+.section-title .badge-default { display: table; }
+.badge-default.is-on { color: var(--c-chitose); }
+.badge-default.is-off { color: var(--c-kurotsurubami); }
+.chapter-lead { color: var(--c-kurotsurubami); font-size: 0.9375rem; }
 
 /* ---------- 區塊 ---------- */
 .block { margin: 1.25rem 0 0; }
@@ -182,9 +201,11 @@ html[data-lang-mode="both"] .note-label .t-ja { color: inherit; }
 .table-wrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.65; }
 .table:has(th:nth-child(3)) { min-width: 34rem; }
+.table:has(th:nth-child(4)) { min-width: 46rem; } /* 四欄以上（G8-09 等）在表格內水平捲動，避免一欄一個字 */
 .table th,
 .table td { padding: 0.7rem 0.875rem; border: 1px solid var(--c-rikyu); text-align: left; vertical-align: top; }
 .table th { background: var(--c-neri); }
+.table th, .table td { min-width: 5em; } /* 內容很短的欄也不會被擠成一字一行 */
 
 .faq { border-bottom: 1px solid var(--c-rikyu); }
 .block.faq + .block.faq { margin-top: 0; }

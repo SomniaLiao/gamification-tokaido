@@ -172,7 +172,18 @@ function renderCopyCode(block, context) {
 const renderers = {
   paragraph: (block, context) => bilingual('div', 'paragraph', block.text, context, 'p'),
 
-  subheading: (block, context) => bilingual('h3', 'section-title font-head', block.text, context),
+  subheading: (block, context) => {
+    const node = bilingual('h3', 'section-title font-head', block.text, context);
+    // 第 4 章各變體的預設開關。說明頁沒有房間，一律顯示預設值（UI-60、UI-58、UI-59，D-110）
+    if (block.variant) {
+      const { strings } = context;
+      const state = strings[block.defaultOn ? 'UI-58' : 'UI-59'];
+      const label = { zh: `${strings['UI-60'].zh}：${state.zh}`, ja: `${strings['UI-60'].ja}：${state.ja}` };
+      const badge = element('span', `badge-default ${block.defaultOn ? 'is-on' : 'is-off'}`, shortText(label));
+      node.append(badge);
+    }
+    return node;
+  },
 
   list: (block, context) => element('ul', 'list', ...block.items.map((item) => bilingual('li', '', item, context))),
 
@@ -234,11 +245,12 @@ const renderers = {
       }
       body.append(list);
     }
-    const node = element('article', 'loc-card',
-      element('div', 'loc-card-icon', createIcon(block.kind)),
-      bilingual('h3', 'loc-card-title font-head', block.title, context),
-      body);
-    return node;
+    const title = bilingual('h3', 'loc-card-title font-head', block.title, context);
+    // 関所只在 V2 開啟時出現。說明頁讀不到設定，一律顯示並標 UI-57（D-110）
+    if (block.when === 'v2' || block.when === 'v4') {
+      title.append(element('span', 'badge-optional', shortText(strings['UI-57'])));
+    }
+    return element('article', 'loc-card', element('div', 'loc-card-icon', createIcon(block.kind)), title, body);
   },
 
   learn: (block, context) => renderLearn(block, context),
