@@ -569,6 +569,8 @@ function claimError(res) {
 async function submitClaim() {
   if (state.busy || !/^\d{4}$/.test(state.claimValue)) return;
   state.busy = true;
+  // 等待回應時先收起上一次的說明，回應後再顯示新的結果
+  state.claimError = null;
   render();
   const res = await api.claim(state.base, state.room, state.team, state.claimValue);
   state.busy = false;
