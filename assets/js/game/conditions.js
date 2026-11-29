@@ -93,7 +93,9 @@ export function mealChoices(state, team, innId, mealData, coins = state.teams.ge
     return { id: c.id, price: c.price, ok: !reason && !done, reason: done ? 'done' : reason };
   });
   const f = state.festival;
-  const festival = Boolean(f.inn) && f.inn === innId && f.first === team && !f.taken && !f.declined
+  // 還沒有任何組抵達這間旅館時，正要抵達（行動卡的預覽）的這一組就是最先抵達者
+  const first = f.first ?? (t.pos.at !== innId ? team : null);
+  const festival = Boolean(f.inn) && f.inn === innId && first === team && !f.taken && !f.declined
     && !done && coins >= state.settings.festivalPrice;
   return { revealed, remaining, last: remaining === 1, done, options, festival };
 }

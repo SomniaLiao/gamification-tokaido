@@ -296,13 +296,17 @@ function scorePop(pop) {
   const box = document.createElement('div');
   box.className = 'score-pop';
   box.setAttribute('role', 'status');
-  const value = document.createElement('span');
-  value.className = 'score-pop-value';
-  appendBilingual(value, s['P-308'], 'span', { n: pop.points });
-  box.append(value);
-  if (pop.coins) {
+  // 加分時才顯示分數（農家、公家等只有錢幣）
+  if (pop.points > 0) {
+    const value = document.createElement('span');
+    value.className = 'score-pop-value';
+    appendBilingual(value, s['P-308'], 'span', { n: pop.points });
+    box.append(value);
+  }
+  // 錢幣增加時才顯示（P-309）。花費已反映在頁首的錢幣數字
+  if (pop.coins > 0) {
     const c = document.createElement('span');
-    appendBilingual(c, pop.coins > 0 ? s['P-309'] : { zh: `🪙 ${pop.coins}`, ja: `🪙 ${pop.coins}` }, 'span', { n: pop.coins });
+    appendBilingual(c, s['P-309'], 'span', { n: pop.coins });
     box.append(c);
   }
   if (pop.panoFirst) {
@@ -321,12 +325,15 @@ function register(record) {
   const b = before.teams.get(state.team);
   const a = after.teams.get(state.team);
   const effect = after.effects.find((e) => e.id === rec.id);
+  // 沒有加分也沒有增加錢幣時（例如停在関所、這次不用膳）不顯示得分動畫
   state.pop = {
     points: teamScore(after, state.team, state.data).total - teamScore(before, state.team, state.data).total,
-    coins: a.coins - b.coins,
+    // 得分動畫的錢幣：行動拿到的錢幣（農家、公家）。通行費與花費另外反映在頁首的錢幣
+    coins: a.coins - b.coins + (record.body.gate === 'pay' ? after.settings.gateFee : 0),
     panoFirst: Boolean(effect && effect.pano && effect.pano.first),
   };
-  setTimeout(() => { state.pop = null; render(); }, 5000);
+  if (state.pop.points <= 0 && state.pop.coins <= 0 && !state.pop.panoFirst) state.pop = null;
+  else setTimeout(() => { state.pop = null; render(); }, 5000);
   state.selected = null;
   state.draft = null;
   state.reason = null;

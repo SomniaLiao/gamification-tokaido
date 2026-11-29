@@ -1561,7 +1561,8 @@ function validAct(act) {
   if (hasKeys(act, ['meal'])) return typeof act.meal === 'string' && (RE_MEAL.test(act.meal) || act.meal === 'skip' || act.meal === 'festival');
   if (hasKeys(act, ['enc', 'card'])) return act.enc === 'shokunin' && typeof act.card === 'string' && RE_CARD.test(act.card);
   if (hasKeys(act, ['enc', 'pano'])) return act.enc === 'annaibito' && ['rice', 'mountain', 'sea'].indexOf(act.pano) >= 0;
-  if (hasKeys(act, ['enc'])) return ['samurai', 'kuge', 'miko'].indexOf(act.enc) >= 0;
+  // 案内人：三種景色都已集滿時沒有景色（沒有效果，但仍計入邂逅卡的張數，D-135）
+  if (hasKeys(act, ['enc'])) return ['samurai', 'kuge', 'miko', 'annaibito'].indexOf(act.enc) >= 0;
   return false;
 }
 

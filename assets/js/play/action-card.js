@@ -322,6 +322,14 @@ function innFields(strings, data, state, team, draft, budget) {
 
 // ---------- 行動卡 ----------
 
+/** 落腳地圖鑑的文字中的佔位字串（{gateFee} 等），以房間的設定帶入 */
+function settingVars(settings) {
+  return {
+    coins: settings.coins, gateAfter: settings.gateAfter, gateFee: settings.gateFee,
+    festivalScore: settings.festivalScore, festivalPrice: settings.festivalPrice, countdown: settings.countdown,
+  };
+}
+
 /**
  * 建立行動卡。回傳 { card, record }：record 為可以登記時的 { at, body }，不完整時為 null
  * target：conditions.targetsFor 中這個位置的項目（toll 為越過関所要付的錢幣）
@@ -367,7 +375,7 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   let result = { nodes: [], act: {}, missing: [], spend: 0 };
   if (!stopAtGate) {
     // 要做的事、這次可以這樣說（UI-62、UI-65，與說明頁的落腳地圖鑑共用）
-    body.append(label(strings, 'UI-62'), para(block.todo));
+    body.append(label(strings, 'UI-62'), para(block.todo, settingVars(state.settings)));
     const phrases = (block.phrases ?? []).map((id) => data.learn.phrases.find((p) => p.id === id)).filter(Boolean);
     if (phrases.length) {
       body.append(label(strings, 'UI-65'));
@@ -390,18 +398,20 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
     }
     for (const n of result.nodes) body.append(n);
   } else {
-    body.append(para(block.todo));
+    body.append(para(block.todo, settingVars(state.settings)));
   }
   card.append(body);
 
   // 必填欄位與錢幣
   const missing = [...result.missing];
-  if (crosses && !draft.gate) missing.unshift('P-314');
+  // 関所還沒選：直接顯示「請先選擇要通過関所，還是停在関所」（P-314），不放進 P-303 的清單
+  const gateMissing = crosses && !draft.gate;
   const spend = (result.spend ?? 0) + toll;
   const foot = el('div', 'card-foot');
   if (spend > 0) foot.append(para(strings['P-304'], { n: spend, left: t.coins - spend }, 'card-total'));
   if (result.over || t.coins - spend < 0) foot.append(para(strings['P-305'], null, 'card-missing'));
-  if (missing.length) {
+  if (gateMissing) foot.append(para(strings['P-314'], null, 'card-missing'));
+  if (missing.length && !gateMissing) {
     const names = missing.map((id) => strings[id]);
     const text = { zh: names.map((n) => n.zh).join('、'), ja: names.map((n) => n.ja).join('、') };
     foot.append(para(strings['P-303'], { text }, 'card-missing'));
@@ -419,7 +429,7 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   submit.append(inline(strings['P-301']));
 
   let record = null;
-  const complete = !missing.length && !result.over && t.coins - spend >= 0;
+  const complete = !gateMissing && !missing.length && !result.over && t.coins - spend >= 0;
   if (complete) {
     if (stopAtGate) record = { at: 'GATE', body: { gate: 'stop', act: null } };
     else {

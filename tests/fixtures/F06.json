@@ -364,6 +364,77 @@
    }
   },
   {
+   "label": "V4 還沒有組抵達時，正要抵達的組可以選祭り膳（行動卡的預覽）",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-13",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "ki",
+    "inn": "INN-1",
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": true
+   }
+  },
+  {
+   "label": "V4 其他組已先抵達時，正要抵達的組不能選祭り膳",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-13",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "ki",
+    "inn": "INN-1",
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": false
+   }
+  },
+  {
    "label": "V4 錢幣不足時不能選祭り膳（持有 1 枚）",
    "call": "meal",
    "input": {

@@ -707,6 +707,144 @@
     "achievements": 3,
     "donationRank": 10
    }
+  },
+  {
+   "label": "案内人：三種景色都集滿時沒有效果，仍計入邂逅卡（D-135）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "3-01",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-06",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-12",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-05",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-09",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-11",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-01",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-10",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "3-07",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "3-12",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "4-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito"
+       }
+      }
+     }
+    ],
+    "team": "ki",
+    "fields": [
+     "encounters",
+     "panoPoints"
+    ]
+   },
+   "expect": {
+    "encounters": [
+     "annaibito"
+    ],
+    "panoPoints": 31
+   }
   }
  ]
 }

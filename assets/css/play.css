@@ -285,3 +285,6 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 .card-body > .gain { margin-top: 0.5rem; }
 .choices-meal .choice { flex: 1 1 9rem; }
 .choices-meal .choice > span { width: 100%; }
+/* 頁首第二列：寬度不夠時換行，房間碼不被擠出畫面 */
+.play-head-row { flex-wrap: wrap; }
+.play-head .play-stats { flex-wrap: wrap; row-gap: 0; }
