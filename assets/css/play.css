@@ -327,3 +327,11 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 .orphan-list { display: grid; gap: 0.6rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
 .orphan-item { padding: 0.5rem 0.6rem; border: 1px solid var(--c-rikyu); border-radius: 8px; background: var(--c-gofun); }
 .orphan-head { margin: 0; font-weight: 700; }
+
+/* ---------- 本組紀錄（P2-6、D-138） ---------- */
+.record-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.record-item { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--c-rikyu); }
+.record-seq { color: var(--c-kurotsurubami); font-family: var(--font-code); text-align: right; }
+.record-head { margin: 0; }
+/* 作廢的紀錄：刪除線表示已不計分，文字仍可讀 */
+.record-item.is-void .record-head > .tl { text-decoration: line-through; }

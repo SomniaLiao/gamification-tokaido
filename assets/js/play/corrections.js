@@ -128,3 +128,41 @@ export function repositionPanel(strings, { at, name, onConfirm, onCancel }) {
   box.append(foot);
   return box;
 }
+
+/**
+ * 本組紀錄（P-226、P-530 至 P-532、D-138）：依序號列出種類、位置、內容，作廢的紀錄加註。
+ * rows：[{ seq, kind, place: { zh, ja }, detail: [{ zh, ja }], void }]，kind 為 P-531 的索引
+ */
+export function recordsPanel(strings, { rows, onClose }) {
+  const box = el('section', 'card corr-panel');
+  const head = el('div', 'card-head');
+  const h = el('h2', 'card-title');
+  h.append(inline(strings['P-530']));
+  head.append(h);
+  box.append(head);
+  const body = el('div', 'card-body');
+  const list = el('ol', 'record-list');
+  for (const r of rows) {
+    const li = el('li', r.void ? 'record-item is-void' : 'record-item');
+    const no = el('span', 'record-seq');
+    no.textContent = String(r.seq);
+    const main = el('div');
+    const line = el('p', 'record-head');
+    line.append(inline(strings['P-531'][r.kind]), ' ', inline(r.place));
+    if (r.void) {
+      const badge = el('strong', 'badge-last');
+      badge.append(inline(strings['P-532']));
+      line.append(' ', badge);
+    }
+    main.append(line);
+    for (const d of r.detail) main.append(para(d, null, 'preview-note'));
+    li.append(no, main);
+    list.append(li);
+  }
+  body.append(list);
+  box.append(body);
+  const foot = el('div', 'card-foot');
+  foot.append(button(strings['UI-18'], onClose));
+  box.append(foot);
+  return box;
+}

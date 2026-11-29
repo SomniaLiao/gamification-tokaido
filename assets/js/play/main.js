@@ -13,7 +13,7 @@ import { editInfo, repositionCheck, stopFull, supplementPlaces, targetsFor } fro
 import { teamScore } from '../game/score.js';
 import { hintBar, routeMap, statsRow } from './map.js';
 import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from './action-card.js';
-import { confirmBox, menuBar, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
+import { confirmBox, menuBar, recordsPanel, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { saveJourney } from './journey.js';
 import { claimPanel, handoverCode, handoverPanel, orphanPanel, takeoverBox } from './handover.js';
@@ -331,8 +331,15 @@ function playView() {
     state.draft = null;
   }
   // 步調保護：輪到本組而記錄員正在修正（第 8.8 節第七點）
-  if (state.mode && myTurn) parts.push(notice(s, ['P-213'], 'warn'));
+  // 交接、本組紀錄、輸入交接碼不是修正，不提示
+  if (state.mode && !['handover', 'records', 'claim'].includes(state.mode) && myTurn) parts.push(notice(s, ['P-213'], 'warn'));
   if (state.flash) parts.push(notice(s, [state.flash.id], 'info', state.flash.vars));
+  // 本組紀錄：記錄員與同行者都可以看（D-138）
+  if (state.mode === 'records') {
+    parts.push(recordsPanel(s, { rows: recordRows(game), onClose: exitMode }));
+    parts.push(recorder ? menu(game) : companionMenu());
+    return parts;
+  }
   if (state.mode === 'handover' && recorder) {
     parts.push(handoverPanel(s, { code: state.handCode, onClose: exitMode }));
     parts.push(menu(game));
@@ -483,6 +490,7 @@ function menu(game) {
       { id: 'P-223', onClick: startReposition },
       // 交接不受倒數與對帳的限制
       { id: 'P-224', onClick: startHandover, always: true },
+      { id: 'P-226', onClick: startRecords, always: true },
     ],
   });
 }
@@ -494,7 +502,7 @@ function companionMenu() {
     onToggle: () => { state.menuOpen = !state.menuOpen; render(); },
     disabled: false,
     reasonText: null,
-    items: [{ id: 'P-225', onClick: startClaim }],
+    items: [{ id: 'P-225', onClick: startClaim }, { id: 'P-226', onClick: startRecords }],
   });
 }
 
@@ -507,6 +515,31 @@ async function startHandover() {
   render();
   state.handCode = await handoverCode(state.token);
   if (state.mode === 'handover') render();
+}
+
+function startRecords() {
+  state.menuOpen = false;
+  state.mode = 'records';
+  render();
+}
+
+/** 本組紀錄的各列：依序號，含尚未送出的紀錄 */
+function recordRows(game) {
+  return allRecords()
+    .filter((r) => r.team === state.team && KINDS.includes(r.kind) && game.route.places.has(r.at))
+    .sort((a, b) => a.seq - b.seq)
+    .map((r) => {
+      const name = placeName(game, r.at);
+      const body = r.body && typeof r.body === 'object' ? r.body : {};
+      const act = body.act && typeof body.act === 'object' ? body.act : null;
+      return {
+        seq: r.seq,
+        kind: KINDS.indexOf(r.kind),
+        place: { zh: `${r.at} ${name.zh}`, ja: `${r.at} ${name.ja}` },
+        detail: actDetail(act, body),
+        void: Boolean(r.void),
+      };
+    });
 }
 
 function startClaim() {
