@@ -1412,6 +1412,7 @@ async function start() {
   state.base = resolved.url;
   state.custom = resolved.custom;
   api.deviceId(); // 第一次開啟計分頁時產生裝置代碼（第 12.3 節）
+  registerOffline();
   // 黃色橫幅的門檻（分鐘）要定時檢查：佇列重試的間隔最長 60 秒，只靠狀態更新會晚出現
   setInterval(() => { if (state.queueStatus && state.queueStatus.pending) renderNotices(); }, 15000);
 
@@ -1425,6 +1426,23 @@ async function start() {
     state.roomError = 'E-202';
   }
   render();
+}
+
+/**
+ * 斷網時重新整理也能打開計分頁（D-142）：註冊 Service Worker（sw.js，網路優先）。
+ * 第一次載入的檔案不會經過 Service Worker，所以把這個頁面用到的同網站檔案清單交給它存下
+ */
+async function registerOffline() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    const urls = [location.href, ...performance.getEntriesByType('resource').map((e) => e.name)]
+      .filter((u) => new URL(u).origin === location.origin);
+    reg.active?.postMessage({ type: 'cache', urls: [...new Set(urls)] });
+  } catch {
+    // 不支援或被瀏覽器拒絕時，照常使用（只是斷網時無法重新整理）
+  }
 }
 
 start();
