@@ -18,6 +18,9 @@ const TIMEOUT_MS = 10000;   // 請求逾時（第 9.2 節第三點）
 // 加入與交接是一次性的寫入，伺服器常需要 5 至 10 秒，逾時放寬為 30 秒（D-128）
 export const LONG_TIMEOUT_MS = 30000;
 const STALL_FACTOR = 4;     // 讀取停滯：超過「間隔 × 4」沒有成功（第 9.7 節第二點）
+// 保險：距離上一次拿到完整快照超過這個時間，下一次讀取不帶版本號（D-144）。
+// 萬一版本號沒有更新，最多約 1 分鐘也會讀到新的內容
+export const FULL_EVERY_MS = 60000;
 
 // 可以重試的錯誤：網路錯誤、逾時、回應不是 JSON、伺服器忙碌、伺服器未預期的錯誤
 const RETRYABLE = new Set(['network', 'timeout', 'not_json', 'busy', 'error']);
@@ -162,17 +165,20 @@ export function createApi(deps = {}) {
    */
   function createPoller(options) {
     let role = options.role;
-    let rev = null;
+    let currentRev = null;
     let timer = null;
     let watchdog = null;
     let inFlight = false;
     let running = false;
     let lastSuccess = env.now();
     let lastStart = 0;
+    let lastFull = env.now(); // 上一次拿到完整快照的時刻
     const interval = () => POLL_INTERVAL[role];
 
     function payload() {
       const { room, team } = options;
+      // 超過 FULL_EVERY_MS 沒有拿到完整快照時，不帶版本號，伺服器回傳完整的快照（D-144）
+      const rev = env.now() - lastFull >= FULL_EVERY_MS ? null : currentRev;
       if (role === 'host') return { method: 'GET', body: { a: 'host', room, rev } };
       if (role === 'recorder') return { method: 'POST', body: { a: 'poll', room, token: options.getToken(), rev } };
       if (options.isReflecting?.()) {
@@ -193,7 +199,8 @@ export function createApi(deps = {}) {
       if (!running) return;
       if (result.ok) {
         lastSuccess = env.now();
-        if (result.data && result.data.rev !== undefined) rev = result.data.rev;
+        if (result.data && result.data.rev !== undefined) currentRev = result.data.rev;
+        if (result.data && !result.data.same) lastFull = env.now();
         options.onData?.(result.data);
       } else {
         options.onError?.(result);
@@ -249,12 +256,12 @@ export function createApi(deps = {}) {
       /** 角色改變時（例如同行者接手成為記錄員）換成新的間隔，並立即讀一次 */
       setRole(next) {
         role = next;
-        rev = null;
+        currentRev = null;
         if (running) restart();
       },
       /** 讓下一次讀取拿完整的快照（例如寫入之後） */
       refresh() {
-        rev = null;
+        currentRev = null;
         if (running && !inFlight) restart();
       },
       get role() { return role; },
