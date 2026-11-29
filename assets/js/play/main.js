@@ -1435,8 +1435,10 @@ async function start() {
 async function registerOffline() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    await navigator.serviceWorker.register('sw.js');
+    // 作用範圍限在 repo 的路徑內（sw.js 所在的資料夾）
+    await navigator.serviceWorker.register('sw.js', { scope: './' });
     const reg = await navigator.serviceWorker.ready;
+    // 這個頁面與它用到的檔案。網址參數與範圍外的檔案由 sw.js 去除
     const urls = [location.href, ...performance.getEntriesByType('resource').map((e) => e.name)]
       .filter((u) => new URL(u).origin === location.origin);
     reg.active?.postMessage({ type: 'cache', urls: [...new Set(urls)] });
