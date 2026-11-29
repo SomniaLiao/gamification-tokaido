@@ -212,6 +212,8 @@ function previousVersionAt(chain, r) {
 function applyVersion(state, t, root, rec, prices) {
   const body = rec.body ?? {};
   const at = rec.at;
+  // 登記前的錢幣（含通行費之前），K01「錢幣歸零」的判定使用
+  const coinsBefore = t.coins;
   if ((root.kind === 'move') && body.gate === 'pay') {
     t.coins -= state.settings.gateFee;
     t.tolls += state.settings.gateFee;
@@ -221,7 +223,7 @@ function applyVersion(state, t, root, rec, prices) {
   const stop = t.stops.get(at) ?? { seg: place ? place.seg : 0, acts: [], newVisit: false };
   if (root.kind === 'supplement' && body.newVisit) stop.newVisit = true;
   t.stops.set(at, stop);
-  const effect = { team: t.team, seq: rec.seq, id: rec.id, kind: rec.kind, at, coinsBefore: t.coins };
+  const effect = { team: t.team, seq: rec.seq, id: rec.id, rootId: root.id, kind: root.kind, gate: body.gate ?? null, act: act ?? null, at, coinsBefore };
   if (act && place) {
     stop.acts.push(act);
     applyAct(state, t, place, act, prices, effect);

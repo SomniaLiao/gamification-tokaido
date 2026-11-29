@@ -6,6 +6,8 @@ import * as route from '../assets/js/game/route.js';
 import * as stateMod from '../assets/js/game/state.js';
 import * as cond from '../assets/js/game/conditions.js';
 import * as score from '../assets/js/game/score.js';
+import * as conceptMod from '../assets/js/game/concepts.js';
+import { resolvePrompt, innPrompt, reflectPrompts } from '../assets/js/prompts.js';
 import { DEFAULT_SETTINGS } from '../assets/js/game/rules.js';
 
 // ---------- 由案例建立快照 ----------
@@ -181,6 +183,36 @@ const CALLS = {
     return r;
   },
 
+  // ---------- 概念與問句（第 4 段） ----------
+  /** 概念：view 為 events（[組, 觸發的概念, 即時標籤]）、inn（input.team 各段的小整理）、class（各段全班次數） */
+  concepts(input, data) {
+    const { state } = stateOf(input, data);
+    const c = conceptMod.concepts(state);
+    if (input.view === 'inn') {
+      const segs = c.bySegment.get(input.team) ?? new Map();
+      return Object.fromEntries([...segs].map(([seg, items]) => [seg, items.map((x) => (x.shown ? x.concept : x.concept + ' 未提示'))]));
+    }
+    if (input.view === 'class') return Object.fromEntries(c.classCounts);
+    return c.events.map((e) => [e.team, e.concepts, e.live]);
+  },
+  /** 旅館小整理另列的兩項（K06、最後一份 K01） */
+  innItems(input, data) {
+    const { snap, state } = stateOf(input, data);
+    return conceptMod.innItems(state, snap.records, input.team, input.inn);
+  },
+  /** 問句：input.room 為房間的問句設定 */
+  prompt(input, data) {
+    const r = resolvePrompt(input.id, input.room, data.prompts.prompts);
+    return r ? { source: r.source, zh: r.text.zh, ja: r.text.ja } : null;
+  },
+  innPrompt(input, data) {
+    const r = innPrompt(input.inn, input.room, data.prompts.prompts);
+    return r ? r.id : null;
+  },
+  reflectPrompts(input, data) {
+    return reflectPrompts(input.room, data.prompts.prompts).map((r) => `${r.id} ${r.source}`);
+  },
+
   /** 兩個位置之間的落腳地數（K02） */
   between(input, data) {
     const r = route.makeRoute(data.route, input.settings ?? {});
@@ -239,6 +271,7 @@ async function main() {
       route: await loadJson('../content/route.json'),
       souvenirs: await loadJson('../content/souvenirs.json'),
       meals: await loadJson('../content/meals.json'),
+      prompts: await loadJson('../content/prompts.json'),
     };
     const index = await loadJson('fixtures/index.json');
     const rows = [];

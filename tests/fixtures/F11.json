@@ -1,0 +1,170 @@
+{
+ "id": "F11",
+ "title": "問句：自訂、日語空白時顯示中文、不顯示、未設定時使用網站預設",
+ "checks": [
+  {
+   "label": "未設定：使用網站預設",
+   "call": "prompt",
+   "input": {
+    "id": "R-01",
+    "room": {
+     "R-02": {
+      "mode": "custom",
+      "zh": "自訂的中文問句",
+      "ja": "自分で作った問い"
+     },
+     "R-03": {
+      "mode": "custom",
+      "zh": "只有中文的問句",
+      "ja": ""
+     },
+     "R-12": {
+      "mode": "hidden"
+     }
+    }
+   },
+   "expect": {
+    "source": "default",
+    "zh": "這一段最捨不得錯過的落腳地是哪裡？當時為什麼還是決定往前走？",
+    "ja": "この区間で、一番通り過ぎたくなかった立ち寄り先はどこですか。それでも先へ進むと決めたのはなぜですか。"
+   }
+  },
+  {
+   "label": "自訂：使用房間的文字",
+   "call": "prompt",
+   "input": {
+    "id": "R-02",
+    "room": {
+     "R-02": {
+      "mode": "custom",
+      "zh": "自訂的中文問句",
+      "ja": "自分で作った問い"
+     },
+     "R-03": {
+      "mode": "custom",
+      "zh": "只有中文的問句",
+      "ja": ""
+     },
+     "R-12": {
+      "mode": "hidden"
+     }
+    }
+   },
+   "expect": {
+    "source": "custom",
+    "zh": "自訂的中文問句",
+    "ja": "自分で作った問い"
+   }
+  },
+  {
+   "label": "自訂而日語空白：日語模式顯示中文",
+   "call": "prompt",
+   "input": {
+    "id": "R-03",
+    "room": {
+     "R-02": {
+      "mode": "custom",
+      "zh": "自訂的中文問句",
+      "ja": "自分で作った問い"
+     },
+     "R-03": {
+      "mode": "custom",
+      "zh": "只有中文的問句",
+      "ja": ""
+     },
+     "R-12": {
+      "mode": "hidden"
+     }
+    }
+   },
+   "expect": {
+    "source": "custom",
+    "zh": "只有中文的問句",
+    "ja": "只有中文的問句"
+   }
+  },
+  {
+   "label": "不顯示：略過",
+   "call": "prompt",
+   "input": {
+    "id": "R-12",
+    "room": {
+     "R-02": {
+      "mode": "custom",
+      "zh": "自訂的中文問句",
+      "ja": "自分で作った問い"
+     },
+     "R-03": {
+      "mode": "custom",
+      "zh": "只有中文的問句",
+      "ja": ""
+     },
+     "R-12": {
+      "mode": "hidden"
+     }
+    }
+   },
+   "expect": null
+  },
+  {
+   "label": "第 2 間旅館的小整理問句",
+   "call": "innPrompt",
+   "input": {
+    "inn": "INN-2",
+    "room": {
+     "R-02": {
+      "mode": "custom",
+      "zh": "自訂的中文問句",
+      "ja": "自分で作った問い"
+     },
+     "R-03": {
+      "mode": "custom",
+      "zh": "只有中文的問句",
+      "ja": ""
+     },
+     "R-12": {
+      "mode": "hidden"
+     }
+    }
+   },
+   "expect": "R-02"
+  },
+  {
+   "label": "反思的引導問句：不顯示的略過",
+   "call": "reflectPrompts",
+   "input": {
+    "room": {
+     "R-02": {
+      "mode": "custom",
+      "zh": "自訂的中文問句",
+      "ja": "自分で作った問い"
+     },
+     "R-03": {
+      "mode": "custom",
+      "zh": "只有中文的問句",
+      "ja": ""
+     },
+     "R-12": {
+      "mode": "hidden"
+     }
+    }
+   },
+   "expect": [
+    "R-11 default",
+    "R-13 default"
+   ]
+  },
+  {
+   "label": "準備中的房間（空物件）：全部使用網站預設",
+   "call": "reflectPrompts",
+   "input": {
+    "room": {}
+   },
+   "expect": [
+    "R-11 default",
+    "R-12 default",
+    "R-13 default"
+   ]
+  }
+ ]
+}
