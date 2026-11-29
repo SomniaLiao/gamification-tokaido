@@ -32,7 +32,7 @@ function para(text, vars, className) {
 
 /**
  * 最下方的選單列（P-220）與展開的項目：修改、補登、修正位置。
- * disabled 為 true 時（V5 倒數中、對帳完成後）項目變灰，reason 為說明（P-450 等）
+ * disabled 為 true 時（V5 倒數中、對帳完成後）項目變灰，reason 為說明（P-450 等）。always 的項目（交接）不受影響
  */
 export function menuBar(strings, { open, onToggle, items, disabled, reasonText }) {
   const wrap = el('div', 'menu-wrap');
@@ -40,7 +40,7 @@ export function menuBar(strings, { open, onToggle, items, disabled, reasonText }
     const panel = el('div', 'menu-panel');
     panel.id = 'play-menu';
     if (reasonText) panel.append(para(reasonText, null, 'card-missing'));
-    for (const item of items) panel.append(button(strings[item.id], item.onClick, 'btn menu-item', disabled || item.disabled));
+    for (const item of items) panel.append(button(strings[item.id], item.onClick, 'btn menu-item', (disabled && !item.always) || item.disabled));
     wrap.append(panel);
   }
   const bar = el('nav', 'menu-bar');

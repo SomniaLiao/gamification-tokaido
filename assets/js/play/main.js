@@ -16,6 +16,7 @@ import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from 
 import { confirmBox, menuBar, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { saveJourney } from './journey.js';
+import { claimPanel, handoverCode, handoverPanel, takeoverBox } from './handover.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
 const LOAD_ERROR = {
@@ -57,7 +58,7 @@ const state = {
   expired: false,      // V5：時間到
   wasMyTurn: false,
   // ---------- 修正與對帳（P2-5） ----------
-  mode: null,          // edit、supplement-ask、supplement-pick、supplement、reposition
+  mode: null,          // edit、supplement-ask、supplement-pick、supplement、reposition、handover（記錄員）、claim（同行者）
   edit: null,          // { root, versionId, canMove }
   supp: null,          // { at, isNew }
   repo: null,          // { at }
@@ -68,6 +69,12 @@ const state = {
   collapsed: new Set(),// 收合的小整理
   adjustOpen: false,
   adjustValue: null,
+  // ---------- 交接與接手（P2-6） ----------
+  handCode: null,      // 記錄員：顯示中的交接碼
+  claimValue: '',      // 同行者：輸入中的交接碼
+  claimError: null,    // { id, vars }：E-302、E-303 等
+  busy: false,         // claim、takeover 等待回應中
+  takeoverError: null,
 };
 let queue = null;
 // 伺服器已收到、但快照還沒讀回來的紀錄。這段時間仍算進畫面，避免分數短暫退回
@@ -176,6 +183,8 @@ function say(ids, kind = 'warn', vars) {
 // ---------- 畫面 ----------
 
 function render() {
+  // 輪詢重畫時，輸入交接碼的欄位保持焦點，不打斷輸入
+  const refocus = document.activeElement && document.activeElement.id === 'claim-code';
   viewKey = currentKey();
   renderHead();
   renderNotices();
@@ -225,6 +234,13 @@ function render() {
   }
   main.replaceChildren(...playView());
   syncDraft();
+  if (refocus) {
+    const input = document.getElementById('claim-code');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
 }
 
 /** 記錄員：行動卡的內容有變時送出草稿。關閉行動卡時送 null，同行者的行動卡也跟著關閉 */
@@ -315,10 +331,37 @@ function playView() {
   // 步調保護：輪到本組而記錄員正在修正（第 8.8 節第七點）
   if (state.mode && myTurn) parts.push(notice(s, ['P-213'], 'warn'));
   if (state.flash) parts.push(notice(s, [state.flash.id], 'info', state.flash.vars));
+  if (state.mode === 'handover' && recorder) {
+    parts.push(handoverPanel(s, { code: state.handCode, onClose: exitMode }));
+    parts.push(menu(game));
+    return parts;
+  }
   if (state.mode && recorder) {
     parts.push(...correctionView(game, myTurn));
     parts.push(menu(game));
     return parts;
+  }
+  // 同行者：輸入交接碼（第 10.4 節第一點）
+  if (state.mode === 'claim' && !recorder) {
+    parts.push(claimPanel(s, {
+      value: state.claimValue,
+      error: state.claimError,
+      busy: state.busy,
+      onInput: (v) => {
+        const wasReady = /^\d{4}$/.test(state.claimValue);
+        state.claimValue = v;
+        // 按鈕的可按狀態改變時才重畫，避免每打一個字就重建輸入框
+        if (wasReady !== /^\d{4}$/.test(v) || state.claimError) { state.claimError = null; render(); }
+      },
+      onSubmit: submitClaim,
+      onCancel: exitMode,
+    }));
+    parts.push(companionMenu());
+    return parts;
+  }
+  // 同行者：記錄員超過接手門檻沒有聯繫，或這一組沒有記錄員時（第 10.4 節第二點）
+  if (!recorder && takeoverOpen()) {
+    parts.push(takeoverBox(s, { seconds: takeoverLimit(), busy: state.busy, error: state.takeoverError, onTakeover: submitTakeover }));
   }
   parts.push(routeMap(s, state.data, game, team, {
     full: state.full,
@@ -383,8 +426,18 @@ function playView() {
       }));
     }
   }
-  if (recorder) parts.push(menu(game));
+  parts.push(recorder ? menu(game) : companionMenu());
   return parts;
+}
+
+function takeoverLimit() {
+  return state.settings().takeoverSeconds ?? 60;
+}
+
+/** 本組的記錄員超過接手門檻沒有聯繫，或沒有記錄員 */
+function takeoverOpen() {
+  const idle = state.snap.teams.find((x) => x.team === state.team)?.recorderIdle;
+  return idle === null || (typeof idle === 'number' && idle >= takeoverLimit());
 }
 
 function companionAt() {
@@ -421,8 +474,95 @@ function menu(game) {
       { id: 'P-221', onClick: startEdit },
       { id: 'P-222', onClick: startSupplement },
       { id: 'P-223', onClick: startReposition },
+      // 交接不受倒數與對帳的限制
+      { id: 'P-224', onClick: startHandover, always: true },
     ],
   });
+}
+
+/** 同行者的選單：我來當記錄員（P-225） */
+function companionMenu() {
+  return menuBar(state.strings, {
+    open: state.menuOpen,
+    onToggle: () => { state.menuOpen = !state.menuOpen; render(); },
+    disabled: false,
+    reasonText: null,
+    items: [{ id: 'P-225', onClick: startClaim }],
+  });
+}
+
+// ---------- 交接與接手（第 10.4 節、P2-6） ----------
+
+async function startHandover() {
+  state.menuOpen = false;
+  state.mode = 'handover';
+  state.handCode = null;
+  render();
+  state.handCode = await handoverCode(state.token);
+  if (state.mode === 'handover') render();
+}
+
+function startClaim() {
+  state.menuOpen = false;
+  state.mode = 'claim';
+  state.claimValue = '';
+  state.claimError = null;
+  render();
+  document.getElementById('claim-code')?.focus();
+}
+
+// claim、takeover 的錯誤 → 畫面的文字
+const CLAIM_IDS = { code_wrong: 'E-302', locked: 'E-303', recorder_active: 'E-304' };
+
+function claimError(res) {
+  if (CLAIM_IDS[res.code]) return { id: CLAIM_IDS[res.code], vars: res.extra ?? {} };
+  if (res.retryable) return { id: 'E-102', vars: { seconds: POLL_RETRY } };
+  return { id: 'E-901', vars: {} };
+}
+
+async function submitClaim() {
+  if (state.busy || !/^\d{4}$/.test(state.claimValue)) return;
+  state.busy = true;
+  render();
+  const res = await api.claim(state.base, state.room, state.team, state.claimValue);
+  state.busy = false;
+  if (res.ok) becomeRecorder(res.data.token);
+  else {
+    state.claimError = claimError(res);
+    // 錯誤時清空，重新輸入
+    state.claimValue = '';
+    render();
+  }
+}
+
+async function submitTakeover() {
+  if (state.busy) return;
+  state.busy = true;
+  state.takeoverError = null;
+  render();
+  const res = await api.takeover(state.base, state.room, state.team);
+  state.busy = false;
+  if (res.ok) becomeRecorder(res.data.token);
+  else {
+    state.takeoverError = claimError(res);
+    render();
+  }
+}
+
+/** 交接或接手成功：這台裝置成為記錄員（P-507）。身分字串預設存 sessionStorage */
+function becomeRecorder(token) {
+  state.token = token;
+  state.role = 'recorder';
+  state.mode = null;
+  state.claimValue = '';
+  state.claimError = null;
+  state.takeoverError = null;
+  state.menuOpen = false;
+  if (!api.saveToken(state.room, token, false)) say(['E-305'], 'warn');
+  else say(['P-507'], 'info');
+  poller.setRole('recorder');
+  startQueue();
+  render();
 }
 
 function exitMode() {
@@ -430,6 +570,7 @@ function exitMode() {
   state.edit = null;
   state.supp = null;
   state.repo = null;
+  state.handCode = null;
   state.draft = null;
   state.selected = null;
   state.reason = null;
@@ -796,7 +937,16 @@ function setPersist(persist) {
 const REJECT_IDS = { bad_request: 'E-401', wrong_team: 'E-402', too_long: 'E-403', reconciled: 'E-404', closed: 'E-203' };
 
 function startQueue() {
-  if (queue || state.role !== 'recorder') return;
+  if (state.role !== 'recorder') return;
+  // 交接後同一台裝置可能再次成為記錄員：佇列與草稿各自只建立一次
+  if (!draftSender) {
+    draftSender = api.createDraftSender({ base: state.base, room: state.room, getToken: () => state.token });
+    lastDraft = 'null';
+  }
+  if (queue) {
+    queue.resume();
+    return;
+  }
   queue = api.createQueue({
     base: state.base,
     room: state.room,
@@ -815,8 +965,6 @@ function startQueue() {
     onStorageError: () => say(['E-305'], 'warn'),
   });
   queue.resume();
-  draftSender = api.createDraftSender({ base: state.base, room: state.room, getToken: () => state.token });
-  lastDraft = 'null';
 }
 
 // ---------- 輪詢 ----------
@@ -843,8 +991,10 @@ function currentKey() {
   // 遊戲中：紀錄有變（版本號）或未送出的紀錄有變時重畫
   if (snap.room.status === 'playing' && state.team) {
     // 同行者另看草稿的時間，記錄員每次改動都跟著重畫
-    const draftTime = state.role === 'recorder' ? '' : (snap.draft?.time ?? '');
-    return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}`;
+    const draftTime = state.role === 'recorder' || state.mode === 'claim' ? '' : (snap.draft?.time ?? '');
+    // 同行者另看「接手記錄」是否該出現
+    const over = state.role === 'recorder' ? '' : String(takeoverOpen());
+    return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}|${over}`;
   }
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
   return [snap.room.status, snap.room.order.join(','), teams].join('|');
@@ -905,6 +1055,9 @@ function pollError(res) {
     draftSender?.cancel();
     draftSender = null;
     state.token = null;
+    state.mode = null;
+    state.handCode = null;
+    state.menuOpen = false;
     state.role = 'companion';
     say(['E-301'], 'warn');
     poller.setRole('companion');

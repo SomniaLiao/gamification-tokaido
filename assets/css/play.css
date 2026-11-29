@@ -306,3 +306,19 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 .card-readonly .choice input { cursor: default; }
 /* 記錄員選的項目維持實心，未選的才是虛線（停用的樣式不能蓋過已選取） */
 .card-readonly .choice input:checked:disabled + span { border-style: solid; color: var(--c-kinari); }
+
+/* ---------- 交接與接手（P2-6、第 10.4 節） ---------- */
+/* 交接碼：要唸給組員聽，所以放大並加寬字距 */
+.hand-code {
+  margin: 0.4rem 0 0;
+  color: var(--c-tetsukon);
+  font-family: var(--font-code);
+  font-size: 3rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.hand-input { width: 100%; max-width: 12rem; margin-top: 0.5rem; text-align: center; }
+/* 接手記錄：記錄員失聯時出現在路線圖上方 */
+.takeover { display: grid; gap: 0.5rem; margin: 0.75rem 0.75rem 0; padding: 0.75rem 0.9rem; border-left: 4px solid var(--c-yamabuki); background: var(--c-hakuji); }
+.takeover .btn { justify-self: start; min-height: 48px; }
