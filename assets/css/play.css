@@ -299,3 +299,10 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 .place-btn { min-height: 44px; }
 .inn-sum-toggle { position: absolute; top: 0.5rem; right: 3.5rem; }
 .edo th { text-align: left; font-weight: 400; }
+
+/* ---------- 同行者的唯讀行動卡（P2-6、第 10.3 節第二點） ---------- */
+/* 虛線外框表示「看得到，但不是這台裝置在填寫」 */
+.card-readonly { border-style: dashed; }
+.card-readonly .choice input { cursor: default; }
+/* 記錄員選的項目維持實心，未選的才是虛線（停用的樣式不能蓋過已選取） */
+.card-readonly .choice input:checked:disabled + span { border-style: solid; color: var(--c-kinari); }

@@ -336,7 +336,7 @@ function settingVars(settings) {
  * target：conditions.targetsFor 中這個位置的項目（toll 為越過関所要付的錢幣）
  * draft：{ at, gate, buy, value, donate, enc, card, pano, meal, ..., redraw() }
  */
-export function actionCard(strings, data, state, team, { target, draft, myTurn, onRegister, mode = 'move', canMove = true, onCancel }) {
+export function actionCard(strings, data, state, team, { target, draft, myTurn, onRegister, mode = 'move', canMove = true, onCancel, readonly = false }) {
   const place = state.route.places.get(draft.at);
   const t = state.teams.get(team);
   const block = data.locations.find((b) => b.kind === (place.kind === 'inn' ? 'inn' : place.kind));
@@ -355,6 +355,11 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   title.append(small);
   head.append(dot, title);
   card.append(head);
+  // 同行者看到的是記錄員的草稿（第 10.3 節第二點）
+  if (readonly) {
+    card.classList.add('card-readonly');
+    card.append(para(strings['P-219'], null, 'card-sync'));
+  }
 
   const body = el('div', 'card-body');
   // 修改：原本的內容已經帶入（P-402）。別組已經登記時不能改位置（P-403）
@@ -426,7 +431,7 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   }
   // 修正類不需要輪到本組（步調保護只提示，第 8.8 節第七點）
   const needTurn = mode === 'move';
-  if (needTurn && !myTurn) foot.append(para(strings['P-241'], null, 'card-missing'));
+  if (needTurn && !myTurn && !readonly) foot.append(para(strings['P-241'], null, 'card-missing'));
 
   // 完整規則：說明頁的落腳地圖鑑，新分頁開啟（第 10.6.2 節第一點）
   const rules = el('a', 'btn');
@@ -450,16 +455,55 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   const allowed = needTurn ? myTurn : true;
   submit.disabled = !record || !allowed;
   submit.addEventListener('click', () => { if (record && allowed) onRegister(record); });
-  if (onCancel) {
+  if (onCancel && !readonly) {
     const cancel = el('button', 'btn');
     cancel.type = 'button';
     cancel.append(inline(strings['P-329']));
     cancel.addEventListener('click', onCancel);
     foot.append(cancel);
   }
-  foot.append(rules, submit);
+  foot.append(rules);
+  if (!readonly) foot.append(submit);
   card.append(foot);
+  // 唯讀：選項與按鈕都不能操作，只留「完整規則」的連結
+  if (readonly) for (const x of card.querySelectorAll('input, button')) x.disabled = true;
   return card;
+}
+
+// 草稿中會送出的欄位（redraw 是函式，不送出）
+const DRAFT_FIELDS = ['gate', 'buy', 'villageCat', 'shokuninCat', 'value', 'donate', 'enc', 'card', 'pano', 'meal'];
+
+/** 草稿 → 送給伺服器的純資料（第 10.3 節）。mode、root、isNew 讓同行者以相同的方式顯示 */
+export function draftPayload(draft, mode = 'move', extra = {}) {
+  const out = { mode, at: draft.at, ...extra };
+  for (const k of DRAFT_FIELDS) out[k] = Array.isArray(draft[k]) ? draft[k].slice() : draft[k];
+  return out;
+}
+
+/**
+ * 伺服器傳來的草稿 → 同行者的填寫狀態。來自網路的資料逐欄檢查，
+ * 不認得的值改為 null，避免畫面因為不完整的草稿出錯
+ */
+export function draftFromPayload(body, data, route) {
+  if (!body || typeof body !== 'object' || !route.places.has(body.at)) return null;
+  const mode = ['move', 'edit', 'supplement'].includes(body.mode) ? body.mode : null;
+  if (!mode) return null;
+  const cards = new Set(data.souvenirs.cards.map((c) => c.id));
+  const cats = new Set(data.souvenirs.categories.map((c) => c.id));
+  const meals = new Set([...data.meals.cards.map((c) => c.id), 'festival', 'skip']);
+  const pick = (v, ok) => (ok ? v : null);
+  const d = newDraft(body.at, () => {});
+  d.gate = pick(body.gate, body.gate === 'pay' || body.gate === 'stop');
+  d.buy = Array.isArray(body.buy) ? body.buy.filter((id) => cards.has(id)).slice(0, 3) : [];
+  d.villageCat = pick(body.villageCat, cats.has(body.villageCat));
+  d.shokuninCat = pick(body.shokuninCat, cats.has(body.shokuninCat));
+  d.value = pick(body.value, body.value === 2 || body.value === 3);
+  d.donate = pick(body.donate, [1, 2, 3].includes(body.donate));
+  d.enc = pick(body.enc, Object.hasOwn(ENC_IDS, body.enc));
+  d.card = pick(body.card, cards.has(body.card));
+  d.pano = pick(body.pano, typeof body.pano === 'string' && Object.hasOwn(PANO_SIZE, body.pano));
+  d.meal = pick(body.meal, meals.has(body.meal));
+  return { mode, root: typeof body.root === 'string' ? body.root : null, draft: d };
 }
 
 /** 新的填寫狀態 */

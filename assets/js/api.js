@@ -377,7 +377,12 @@ export function createApi(deps = {}) {
       if (!has) return;
       has = false;
       last = env.now();
-      await request(options.base, { a: 'draft', room: options.room, token: options.getToken(), draft: latest });
+      const res = await request(options.base, { a: 'draft', room: options.room, token: options.getToken(), draft: latest });
+      // 網路延遲讓兩次草稿在伺服器端相隔不到 2 秒時會被忽略，1 秒後補送最新的內容，避免同行者停在舊的畫面
+      if (res.ok && res.data && res.data.ignored) {
+        has = true;
+        if (timer === null) timer = env.setTimeout(send, 1000);
+      }
     }
 
     return {

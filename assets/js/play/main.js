@@ -1,6 +1,6 @@
 // 計分頁 play.html 的進入點（規格書第 4.3、10 節）。
 // 加入流程（P2-2）：房間碼 → 選組別 → 記錄員或同行者 → 等待開始或出發順序。
-// 遊戲中（P2-4）：路線圖、行動卡、登記。修正與對帳在 P2-5，草稿同步與交接在 P2-6
+// 遊戲中（P2-4）：路線圖、行動卡、登記。修正與對帳（P2-5）。草稿同步與交接（P2-6）
 
 import { createApi, RETRY_SECONDS } from '../api.js';
 import { appendBilingual, createLangButton, initLangMode, setPageTitle } from '../i18n.js';
@@ -12,7 +12,7 @@ import { whoseTurn } from '../game/route.js';
 import { editInfo, repositionCheck, stopFull, supplementPlaces, targetsFor } from '../game/conditions.js';
 import { teamScore } from '../game/score.js';
 import { hintBar, routeMap, statsRow } from './map.js';
-import { actionCard, draftFrom, newDraft } from './action-card.js';
+import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from './action-card.js';
 import { confirmBox, menuBar, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { saveJourney } from './journey.js';
@@ -74,6 +74,8 @@ let queue = null;
 let sent = [];
 let countdownTimer = null;
 let poller = null;
+let draftSender = null; // 記錄員的草稿同步（第 10.3 節）
+let lastDraft = 'null';  // 上一次交給 draftSender 的內容，沒有改變時不送
 let langButton = null;  // 〔文〕按鈕只建立一次，避免重複加上事件監聽
 let viewKey = '';       // 畫面上用到的資料，沒有改變時不重畫（避免搶走焦點）
 
@@ -222,6 +224,20 @@ function render() {
     return;
   }
   main.replaceChildren(...playView());
+  syncDraft();
+}
+
+/** 記錄員：行動卡的內容有變時送出草稿。關閉行動卡時送 null，同行者的行動卡也跟著關閉 */
+function syncDraft() {
+  if (!draftSender || state.role !== 'recorder') return;
+  let body = null;
+  if (state.draft && !state.mode && state.selected) body = draftPayload(state.draft, 'move');
+  else if (state.draft && state.mode === 'edit') body = draftPayload(state.draft, 'edit', { root: state.edit.root });
+  else if (state.draft && state.mode === 'supplement') body = draftPayload(state.draft, 'supplement');
+  const json = JSON.stringify(body);
+  if (json === lastDraft) return;
+  lastDraft = json;
+  draftSender.update(body);
 }
 
 // ---------- 遊戲中（第 10.6 節） ----------
@@ -306,11 +322,11 @@ function playView() {
   }
   parts.push(routeMap(s, state.data, game, team, {
     full: state.full,
-    selected: state.selected,
+    selected: recorder ? state.selected : companionAt(),
     reason: state.reason,
     targets,
     onSelect: (at) => {
-      if (!recorder) return; // 同行者只看（草稿同步在 P2-6）
+      if (!recorder) return; // 同行者只看，記錄員點選的位置由草稿顯示
       state.reason = null;
       if (state.selected !== at) {
         state.selected = at;
@@ -329,6 +345,10 @@ function playView() {
   if (recorder && state.selected && state.draft) {
     const target = targets.find((x) => x.at === state.selected);
     parts.push(actionCard(s, state.data, game, team, { target, draft: state.draft, myTurn, onRegister: register }));
+  }
+  if (!recorder) {
+    const card = companionCard(game, myTurn);
+    if (card) parts.push(card);
   }
   // 旅館小整理：本組在旅館登記膳食之後，到下一段出發為止（第 10.7 節）
   const innNo = /^INN-[1-4]$/.test(t.pos.at) ? t.pos.at : null;
@@ -365,6 +385,24 @@ function playView() {
   }
   if (recorder) parts.push(menu(game));
   return parts;
+}
+
+function companionAt() {
+  const body = state.snap.draft?.body;
+  return body && body.mode === 'move' && typeof body.at === 'string' ? body.at : null;
+}
+
+/** 同行者：記錄員正在填寫的行動卡，唯讀（第 10.3 節第二點） */
+function companionCard(game, myTurn) {
+  const d = draftFromPayload(state.snap.draft?.body, state.data, game.route);
+  if (!d) return null;
+  // 修改時以「沒有這次停留」的狀態計算，和記錄員看到的錢幣與選項一致
+  const known = d.mode === 'edit' && d.root && state.snap.records.some((r) => r.id === d.root);
+  const base = known ? gameStateWithout(d.root) : game;
+  const target = targetsFor(base, state.team).find((x) => x.at === d.draft.at) ?? { at: d.draft.at, ok: true, toll: 0 };
+  return actionCard(state.strings, state.data, base, state.team, {
+    target: d.mode === 'supplement' ? null : target, draft: d.draft, myTurn, mode: d.mode, readonly: true, onRegister: () => {},
+  });
 }
 
 // ---------- 修正類（第 8.8 節、P2-5） ----------
@@ -777,6 +815,8 @@ function startQueue() {
     onStorageError: () => say(['E-305'], 'warn'),
   });
   queue.resume();
+  draftSender = api.createDraftSender({ base: state.base, room: state.room, getToken: () => state.token });
+  lastDraft = 'null';
 }
 
 // ---------- 輪詢 ----------
@@ -801,7 +841,11 @@ function currentKey() {
   const snap = state.snap;
   if (!snap || !snap.room) return '';
   // 遊戲中：紀錄有變（版本號）或未送出的紀錄有變時重畫
-  if (snap.room.status === 'playing' && state.team) return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}`;
+  if (snap.room.status === 'playing' && state.team) {
+    // 同行者另看草稿的時間，記錄員每次改動都跟著重畫
+    const draftTime = state.role === 'recorder' ? '' : (snap.draft?.time ?? '');
+    return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}`;
+  }
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
   return [snap.room.status, snap.room.order.join(','), teams].join('|');
 }
@@ -823,15 +867,43 @@ function receive(data) {
     return;
   }
   if (data.same) return;
+  const before = state.snap;
   state.snap = data;
+  companionPop(before);
   if (currentKey() !== viewKey) render();
   else renderNotices();
+}
+
+/**
+ * 同行者：讀到本組新的登記時顯示得分動畫（第 10.3 節第三點）。
+ * 以新舊快照各算一次，差額就是這次登記得到的分數與錢幣
+ */
+function companionPop(before) {
+  if (state.role === 'recorder' || !before || !before.records || !state.data) return;
+  if (before.room?.status !== 'playing' || state.snap.room?.status !== 'playing') return;
+  const old = new Set(before.records.map((r) => r.id));
+  const fresh = state.snap.records.filter((r) => !old.has(r.id) && r.team === state.team && r.kind === 'move');
+  if (!fresh.length) return;
+  const a = buildState({ room: before.room, teams: before.teams, records: before.records }, state.data);
+  const b = buildState({ room: state.snap.room, teams: state.snap.teams, records: state.snap.records }, state.data);
+  const effect = b.effects.find((e) => e.id === fresh[fresh.length - 1].id);
+  const toll = fresh.some((r) => r.body && r.body.gate === 'pay') ? b.settings.gateFee : 0;
+  const pop = {
+    points: teamScore(b, state.team, state.data).total - teamScore(a, state.team, state.data).total,
+    coins: b.teams.get(state.team).coins - a.teams.get(state.team).coins + toll,
+    panoFirst: Boolean(effect && effect.pano && effect.pano.first),
+  };
+  if (pop.points <= 0 && pop.coins <= 0 && !pop.panoFirst) return;
+  state.pop = pop;
+  setTimeout(() => { state.pop = null; render(); }, 5000);
 }
 
 function pollError(res) {
   if (res.code === 'token_invalid') {
     // 身分已失效：交給別的裝置，或房間已關閉。改為同行者（E-301）
     api.clearToken(state.room);
+    draftSender?.cancel();
+    draftSender = null;
     state.token = null;
     state.role = 'companion';
     say(['E-301'], 'warn');
