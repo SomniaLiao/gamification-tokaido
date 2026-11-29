@@ -391,13 +391,16 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
     body.append(label(strings, 'UI-62'), para(block.todo, settingVars(state.settings)));
     const phrases = (block.phrases ?? []).map((id) => data.learn.phrases.find((p) => p.id === id)).filter(Boolean);
     if (phrases.length) {
-      body.append(label(strings, 'UI-65'));
+      // 會話句只在日語模式與雙語模式顯示，中文模式由 CSS 隱藏（規格書第 6.3 節）
+      const box = el('div', 'card-phrases');
+      box.append(label(strings, 'UI-65'));
       for (const ph of phrases) {
         const p = el('p', 'card-phrase');
         p.lang = 'ja';
         p.textContent = ph.ja;
-        body.append(p);
+        box.append(p);
       }
+      body.append(box);
     }
     switch (place.kind) {
       case 'village': result = villageFields(strings, data, state, team, draft, budget); break;

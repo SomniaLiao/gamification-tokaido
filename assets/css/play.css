@@ -297,7 +297,8 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 .confirm-box { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.6rem 0.75rem 0; padding: 0.5rem 0.9rem; border: 1px dashed var(--c-rikyu); border-radius: 10px; }
 .corr-panel .card-head { padding-bottom: 0.25rem; }
 .place-btn { min-height: 44px; }
-.inn-sum-toggle { position: absolute; top: 0.5rem; right: 3.5rem; }
+/* 收合／展開：放在標題下方，放大比例或字體變大時不會蓋住標題（P2 驗收後的修正） */
+.inn-sum-toggle { display: block; margin: 0 0 0.5rem; }
 .edo th { text-align: left; font-weight: 400; }
 
 /* ---------- 同行者的唯讀行動卡（P2-6、第 10.3 節第二點） ---------- */
@@ -344,3 +345,6 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 /* 江戶的對帳表：數字欄可以換行，標籤欄固定寬度（P2 驗收時發現標籤被擠成一字一行） */
 .edo .preview th { width: 40%; }
 .edo .preview td.num { white-space: normal; }
+
+/* 會話句：中文模式不顯示（規格書第 6.3 節） */
+html[data-lang-mode="zh"] .card-phrases { display: none; }

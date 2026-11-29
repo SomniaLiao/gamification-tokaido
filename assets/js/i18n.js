@@ -207,7 +207,7 @@ export function createLangButton(labelText) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'tool-btn lang-pop-btn';
-  button.textContent = '文';
+  button.textContent = '語';
   button.setAttribute('aria-expanded', 'false');
 
   const menu = document.createElement('fieldset');
