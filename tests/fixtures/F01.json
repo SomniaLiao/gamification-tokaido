@@ -1,0 +1,316 @@
+{
+ "id": "F01",
+ "title": "特產：說明書第 4 頁的七個圖例、購買順序、提示與建議的分組",
+ "checks": [
+  {
+   "label": "圖例：1 張 → 1 分",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "komono": 1
+    }
+   },
+   "expect": 1
+  },
+  {
+   "label": "圖例：2 類各 1 張 → 4 分（1＋3）",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "komono": 1,
+     "irui": 1
+    }
+   },
+   "expect": 4
+  },
+  {
+   "label": "圖例：3 類各 1 張 → 9 分（1＋3＋5）",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "komono": 1,
+     "irui": 1,
+     "kogeihin": 1
+    }
+   },
+   "expect": 9
+  },
+  {
+   "label": "圖例：4 類各 1 張 → 16 分（1＋3＋5＋7）",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "komono": 1,
+     "irui": 1,
+     "kogeihin": 1,
+     "shokuhin": 1
+    }
+   },
+   "expect": 16
+  },
+  {
+   "label": "圖例：同類 2 張＋另一類 1 張 → 5 分（1＋1＋3）",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "komono": 2,
+     "irui": 1
+    }
+   },
+   "expect": 5
+  },
+  {
+   "label": "圖例：同類 3 張 → 3 分（1＋1＋1）",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "kogeihin": 3
+    }
+   },
+   "expect": 3
+  },
+  {
+   "label": "圖例：2 類各 2 張 → 8 分（1＋3＋1＋3）",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "irui": 2,
+     "komono": 2
+    }
+   },
+   "expect": 8
+  },
+  {
+   "label": "沒有特產 → 0 分",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {}
+   },
+   "expect": 0
+  },
+  {
+   "label": "4、2、1、1 張 → 16＋4＋1＋1＝22 分",
+   "call": "souvenirPoints",
+   "input": {
+    "counts": {
+     "komono": 4,
+     "irui": 2,
+     "kogeihin": 1,
+     "shokuhin": 1
+    }
+   },
+   "expect": 22
+  },
+  {
+   "label": "購買順序：V01、V02、V03 → 5 分",
+   "call": "score",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V01",
+         "V02",
+         "V03"
+        ]
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "souvenir"
+    ]
+   },
+   "expect": {
+    "souvenir": 5
+   }
+  },
+  {
+   "label": "購買順序：V03、V02、V01 → 5 分（相同）",
+   "call": "score",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V03",
+         "V02",
+         "V01"
+        ]
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "souvenir"
+    ]
+   },
+   "expect": {
+    "souvenir": 5
+   }
+  },
+  {
+   "label": "分兩次購買：1-01 買 V01，1-08 買 V03、V02 → 5 分（相同）",
+   "call": "score",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V01"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-08",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V03",
+         "V02"
+        ]
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "souvenir"
+    ]
+   },
+   "expect": {
+    "souvenir": 5
+   }
+  },
+  {
+   "label": "職人翻到的特產卡也計入（V01 食品購買、V06 小物職人）→ 4 分",
+   "call": "score",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V01"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "shokunin",
+        "card": "V06"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "souvenir"
+    ]
+   },
+   "expect": {
+    "souvenir": 4
+   }
+  },
+  {
+   "label": "提示：已有 3 類各 1 張，再湊到第 4 類可得 7 分（D-56）",
+   "call": "souvenirGain",
+   "input": {
+    "counts": {
+     "komono": 1,
+     "irui": 1,
+     "kogeihin": 1
+    },
+    "category": "shokuhin"
+   },
+   "expect": 7
+  },
+  {
+   "label": "提示：食品 2、衣物 1，再買小物 ＋5",
+   "call": "souvenirGain",
+   "input": {
+    "counts": {
+     "shokuhin": 2,
+     "irui": 1
+    },
+    "category": "komono"
+   },
+   "expect": 5
+  },
+  {
+   "label": "提示：食品 2、衣物 1，再買食品 ＋1",
+   "call": "souvenirGain",
+   "input": {
+    "counts": {
+     "shokuhin": 2,
+     "irui": 1
+    },
+    "category": "shokuhin"
+   },
+   "expect": 1
+  },
+  {
+   "label": "提示：食品 2、衣物 1，再買衣物 ＋3",
+   "call": "souvenirGain",
+   "input": {
+    "counts": {
+     "shokuhin": 2,
+     "irui": 1
+    },
+    "category": "irui"
+   },
+   "expect": 3
+  },
+  {
+   "label": "建議的分組：V01 食品、V03 食品、V02 衣物 → [V01、V02]、[V03]",
+   "call": "groups",
+   "input": {
+    "cards": [
+     "V01",
+     "V03",
+     "V02"
+    ]
+   },
+   "expect": [
+    [
+     "V01",
+     "V02"
+    ],
+    [
+     "V03"
+    ]
+   ]
+  }
+ ]
+}

@@ -5,6 +5,7 @@
 import * as route from '../assets/js/game/route.js';
 import * as stateMod from '../assets/js/game/state.js';
 import * as cond from '../assets/js/game/conditions.js';
+import * as score from '../assets/js/game/score.js';
 import { DEFAULT_SETTINGS } from '../assets/js/game/rules.js';
 
 // ---------- 由案例建立快照 ----------
@@ -146,6 +147,38 @@ const CALLS = {
   reposition(input, data) {
     const { state } = stateOf(input, data);
     return cond.repositionCheck(state, input.team, input.to);
+  },
+
+  // ---------- 計分與結算（第 3 段） ----------
+  /** 特產的分數：input.counts 為各類別的張數 */
+  souvenirPoints(input) {
+    return score.souvenirPoints(input.counts);
+  },
+  /** 多買一張某類別後增加的分數（D-56） */
+  souvenirGain(input) {
+    return score.souvenirGain(input.counts, input.category);
+  },
+  /** 建議的特產分組 */
+  groups(input, data) {
+    return score.souvenirGroups(input.cards, data.souvenirs);
+  },
+  /** 一組目前的分數明細與總分 */
+  score(input, data) {
+    const { state } = stateOf(input, data);
+    const s = score.teamScore(state, input.team, data);
+    return pick({ ...s.parts, total: s.total }, input.fields);
+  },
+  /** 結算：view 為 ranks（組、總分、名次）、awards、donation、positions、parts（input.team 的明細） */
+  settle(input, data) {
+    const { state } = stateOf(input, data);
+    const r = score.settle(state, data, { early: Boolean(input.early) });
+    if (input.view === 'ranks') return r.rows.map((x) => [x.team, x.total, x.rank]);
+    if (input.view === 'awards') return r.awards;
+    if (input.view === 'donation') return r.donation;
+    // 位置依出發順序列出（結果的 rows 依名次排列）
+    if (input.view === 'positions') return { early: r.early, at: Object.fromEntries([...state.teams.keys()].map((tm) => [tm, r.rows.find((x) => x.team === tm).at])) };
+    if (input.view === 'parts') return r.rows.find((x) => x.team === input.team).parts;
+    return r;
   },
 
   /** 兩個位置之間的落腳地數（K02） */

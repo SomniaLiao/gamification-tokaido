@@ -1,0 +1,491 @@
+{
+ "id": "F06",
+ "title": "變體：V1 份數、V2 付通過與停下後免費、V4 祭り膳、V5 下一個可以停的位置",
+ "checks": [
+  {
+   "label": "V1 開：3 組翻開 3 張，已登記 2 份 → 最後一份",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "hai",
+    "inn": "INN-1",
+    "fields": [
+     "remaining",
+     "last"
+    ]
+   },
+   "expect": {
+    "remaining": 1,
+    "last": true
+   }
+  },
+  {
+   "label": "V1 關：3 組翻開 4 張，已登記 2 份 → 2 份",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v1": false
+    },
+    "team": "hai",
+    "inn": "INN-1",
+    "fields": [
+     "remaining",
+     "last"
+    ]
+   },
+   "expect": {
+    "remaining": 2,
+    "last": false
+   }
+  },
+  {
+   "label": "V2 停在関所後免費通過（農家 ＋3 → 8，通行費 0）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "GATE",
+      "body": {
+       "gate": "stop",
+       "act": null
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": "free",
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "gateAfter": "1-06"
+    },
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "tolls",
+     "at"
+    ]
+   },
+   "expect": {
+    "coins": 8,
+    "tolls": 0,
+    "at": "1-07"
+   }
+  },
+  {
+   "label": "V2 付 2 枚通過（通行費設定 2）：5 − 2 ＋ 3 ＝ 6",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": "pay",
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "gateAfter": "1-06",
+     "gateFee": 2
+    },
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "tolls"
+    ]
+   },
+   "expect": {
+    "coins": 6,
+    "tolls": 2
+   }
+  },
+  {
+   "label": "V4 祭り膳：9 分",
+   "call": "score",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "ki",
+    "fields": [
+     "meal"
+    ]
+   },
+   "expect": {
+    "meal": 9
+   }
+  },
+  {
+   "label": "V4 祭り膳：依設定 2 枚（5 → 3）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1",
+     "festivalScore": 12,
+     "festivalPrice": 2
+    },
+    "team": "ki",
+    "fields": [
+     "coins"
+    ]
+   },
+   "expect": {
+    "coins": 3
+   }
+  },
+  {
+   "label": "V4 祭り膳：依設定 12 分",
+   "call": "score",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1",
+     "festivalScore": 12,
+     "festivalPrice": 2
+    },
+    "team": "ki",
+    "fields": [
+     "meal"
+    ]
+   },
+   "expect": {
+    "meal": 12
+   }
+  },
+  {
+   "label": "V4 祭り膳不影響之後選任何一種膳食（下一間旅館仍可選 14 種）",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-2",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1",
+     "festivalPrice": 1
+    },
+    "team": "ki",
+    "inn": "INN-2",
+    "fields": [
+     "ok"
+    ]
+   },
+   "expect": {
+    "ok": [
+     "M01",
+     "M02",
+     "M03",
+     "M04",
+     "M05",
+     "M06",
+     "M07",
+     "M08",
+     "M09",
+     "M10",
+     "M11",
+     "M12",
+     "M13",
+     "M14"
+    ]
+   }
+  },
+  {
+   "label": "V4 祭り膳不占份數",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "mizu",
+    "inn": "INN-1",
+    "fields": [
+     "remaining"
+    ]
+   },
+   "expect": {
+    "remaining": 3
+   }
+  },
+  {
+   "label": "V4 錢幣不足時不能選祭り膳（持有 1 枚）",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "ki",
+    "inn": "INN-1",
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": false
+   }
+  },
+  {
+   "label": "V5 時間到：只留下下一個可以停的位置",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "expired": true
+   },
+   "expect": [
+    "×1-04 occupied",
+    "1-05",
+    "×1-06 time-up",
+    "×1-07 time-up",
+    "×1-08 time-up",
+    "×1-09 time-up",
+    "×1-10 time-up",
+    "×1-11 time-up",
+    "×1-12 time-up",
+    "×1-13 time-up",
+    "×INN-1 time-up"
+   ]
+  },
+  {
+   "label": "V5 時間到：下一個可以停的位置須符合進入條件（錢幣 0，跳過神社）",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04",
+         "V06"
+        ]
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "expired": true
+   },
+   "expect": [
+    "×1-02 no-coins",
+    "1-03",
+    "×1-04 time-up",
+    "×1-05 time-up",
+    "×1-06 time-up",
+    "×1-07 time-up",
+    "×1-08 no-coins",
+    "×1-09 no-coins",
+    "×1-10 time-up",
+    "×1-11 time-up",
+    "×1-12 time-up",
+    "×1-13 time-up",
+    "×INN-1 time-up"
+   ]
+  }
+ ]
+}

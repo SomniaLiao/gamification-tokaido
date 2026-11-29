@@ -1,0 +1,712 @@
+{
+ "id": "F03",
+ "title": "結算：成就獎賞平手、0 張不頒發、捐獻排名同額、名次同分",
+ "checks": [
+  {
+   "label": "捐獻排名：黃 6、水 6、灰 4、綠 1、紫 0 → 10、10、7、4、0",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 1
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "midori",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 1
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "order": [
+     "ki",
+     "mizu",
+     "hai",
+     "midori",
+     "murasaki"
+    ],
+    "view": "donation"
+   },
+   "expect": {
+    "ki": 10,
+    "mizu": 10,
+    "hai": 7,
+    "midori": 4,
+    "murasaki": 0
+   }
+  },
+  {
+   "label": "全場 0 張：成就獎賞都不頒發",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 1
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "midori",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 1
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "order": [
+     "ki",
+     "mizu",
+     "hai",
+     "midori",
+     "murasaki"
+    ],
+    "view": "awards"
+   },
+   "expect": {
+    "gourmet": [],
+    "bath": [],
+    "ambassador": [],
+    "collector": []
+   }
+  },
+  {
+   "label": "總分與名次：同分且獎賞卡數相同時並列",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 3
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-09",
+      "body": {
+       "act": {
+        "donate": 1
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "midori",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 1
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "order": [
+     "ki",
+     "mizu",
+     "hai",
+     "midori",
+     "murasaki"
+    ],
+    "view": "ranks"
+   },
+   "expect": [
+    [
+     "ki",
+     16,
+     1
+    ],
+    [
+     "mizu",
+     16,
+     1
+    ],
+    [
+     "hai",
+     11,
+     3
+    ],
+    [
+     "midori",
+     5,
+     4
+    ],
+    [
+     "murasaki",
+     0,
+     5
+    ]
+   ]
+  },
+  {
+   "label": "成就獎賞：平手的組都得分（浴場達人、收藏家）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 3
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M06"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "samurai"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V01",
+         "V02"
+        ]
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-08",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V03",
+         "V05"
+        ]
+       }
+      }
+     }
+    ],
+    "view": "awards"
+   },
+   "expect": {
+    "gourmet": [
+     "mizu"
+    ],
+    "bath": [
+     "ki",
+     "mizu"
+    ],
+    "ambassador": [
+     "hai"
+    ],
+    "collector": [
+     "ki",
+     "hai"
+    ]
+   }
+  },
+  {
+   "label": "美食專家：祭り膳計為設定的價格（黃祭り膳 3、水 M01 2）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "view": "awards"
+   },
+   "expect": {
+    "gourmet": [
+     "ki"
+    ],
+    "bath": [],
+    "ambassador": [],
+    "collector": []
+   }
+  },
+  {
+   "label": "美食專家：沒有人吃過時不頒發（只有「這次不用膳」）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "view": "awards"
+   },
+   "expect": {
+    "gourmet": [],
+    "bath": [],
+    "ambassador": [],
+    "collector": []
+   }
+  },
+  {
+   "label": "同分時獎賞卡較多者勝（黃 12、獎賞 0；水 12、獎賞 2）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 3
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-03",
+      "body": {
+       "act": {
+        "enc": "samurai"
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "view": "ranks"
+   },
+   "expect": [
+    [
+     "mizu",
+     12,
+     1
+    ],
+    [
+     "ki",
+     12,
+     2
+    ],
+    [
+     "hai",
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "label": "分數明細（水）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-02",
+      "body": {
+       "act": {
+        "donate": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 3
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-03",
+      "body": {
+       "act": {
+        "enc": "samurai"
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "view": "parts",
+    "team": "mizu"
+   },
+   "expect": {
+    "souvenir": 0,
+    "pano": 0,
+    "panoBonus": 0,
+    "hotspring": 3,
+    "shrine": 0,
+    "samurai": 3,
+    "meal": 0,
+    "achievements": 6,
+    "donationRank": 0
+   }
+  },
+  {
+   "label": "明細：案内人計入全景照，全景照獎賞 3 分（D-96）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-10",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "view": "parts",
+    "team": "ki"
+   },
+   "expect": {
+    "souvenir": 0,
+    "pano": 6,
+    "panoBonus": 3,
+    "hotspring": 0,
+    "shrine": 0,
+    "samurai": 0,
+    "meal": 0,
+    "achievements": 3,
+    "donationRank": 0
+   }
+  },
+  {
+   "label": "明細：巫女計入神社，侍只計侍（D-96）",
+   "call": "settle",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "miko"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-10",
+      "body": {
+       "act": {
+        "enc": "samurai"
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "view": "parts",
+    "team": "ki"
+   },
+   "expect": {
+    "souvenir": 0,
+    "pano": 0,
+    "panoBonus": 0,
+    "hotspring": 0,
+    "shrine": 1,
+    "samurai": 3,
+    "meal": 0,
+    "achievements": 3,
+    "donationRank": 10
+   }
+  }
+ ]
+}
