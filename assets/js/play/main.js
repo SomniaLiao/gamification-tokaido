@@ -82,6 +82,7 @@ const state = {
   lastOk: Date.now(),  // 最後一次成功連上伺服器的時間（讀取與寫入都算）
   recovering: false,   // 剛離開離線模式，等佇列送完時顯示 E-108
   recovered: false,    // 顯示 E-108 中
+  sendFailed: false,   // 這個頁面送出紀錄失敗過（重試或伺服器忙碌），佇列送完時重設
 };
 // 連續這麼久所有請求都失敗時進入離線模式（第 10.5 節）
 const OFFLINE_MS = 60000;
@@ -184,7 +185,8 @@ function renderNotices() {
     // 黃色橫幅（E-104）：有紀錄超過橫幅門檻還沒送出，建議換手並告訴老師
     const minutes = state.settings().bannerMinutes ?? 2;
     const oldest = state.queueStatus?.oldest;
-    if (oldest && Date.now() - oldest >= minutes * 60000) list.push(notice(s, ['E-104'], 'warn', { bannerMinutes: minutes }));
+    // 重新整理後佇列裡的舊紀錄一載入就超過門檻，所以要等這個頁面實際送出失敗過才顯示
+    if (oldest && (state.sendFailed || state.offline) && Date.now() - oldest >= minutes * 60000) list.push(notice(s, ['E-104'], 'warn', { bannerMinutes: minutes }));
     if (state.recovered) list.push(notice(s, ['E-108'], 'info'));
   }
   const status = state.snap?.room?.status;
@@ -523,15 +525,20 @@ function saveSnapshot(data) {
   const key = `tkd.snap.${state.room}`;
   if (!data || !data.room || data.room.status !== 'playing') {
     remove('local', key);
+    remove('session', key);
     return;
   }
+  // 保存位置跟著記錄員的身分字串：預設 sessionStorage，勾選 P-109 時才存 localStorage（D-141 補註）
+  const area = readText('local', `tkd.rec.${state.room}`) !== null ? 'local' : 'session';
+  remove(area === 'local' ? 'session' : 'local', key);
   const { draft, orphans, reflection, ...rest } = data;
-  writeText('local', key, JSON.stringify(rest));
+  writeText(area, key, JSON.stringify(rest));
 }
 
 function loadSnapshot(code) {
   try {
-    const data = JSON.parse(readText('local', `tkd.snap.${code}`) ?? 'null');
+    const key = `tkd.snap.${code}`;
+    const data = JSON.parse(readText('session', key) ?? readText('local', key) ?? 'null');
     return data && data.room && Array.isArray(data.records) && Array.isArray(data.teams) ? data : null;
   } catch {
     return null;
@@ -1202,6 +1209,8 @@ function changeTeam() {
 function setPersist(persist) {
   if (!state.token) return;
   if (!api.saveToken(state.room, state.token, persist)) say(['E-305'], 'warn');
+  // 快照跟著身分字串搬到同一個地方（D-141 補註）
+  if (state.snap) saveSnapshot(state.snap);
 }
 
 // ---------- 寫入佇列 ----------
@@ -1230,7 +1239,11 @@ function startQueue() {
       // 黃色橫幅與離線模式的提示隨佇列的狀態更新
       renderNotices();
       if (st.state === 'retry') markFail({ retryable: true });
-      if (st.pending === 0) queueDrained();
+      if (st.state === 'retry' || st.state === 'busy') state.sendFailed = true;
+      if (st.pending === 0) {
+        state.sendFailed = false;
+        queueDrained();
+      }
     },
     onSent: (rec) => {
       sent.push(rec);
