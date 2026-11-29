@@ -111,7 +111,7 @@ export function innSummary(strings, state, team, opts) {
 
   // 交接提示（D-23）與第 3 間旅館的関所預告（D-53）
   if (n < 4) box.append(el('div', 'inn-sum-row').appendChild(para(strings['P-609'])).parentNode);
-  // 関所可以設在任何一段，只有設在第 4 段時「下一段有関所」才成立（D-136，待教師確認）
+  // 関所可以設在任何一段，只有設在第 4 段時「下一段有関所」才成立（D-136）
   if (n === 3 && state.settings.v2 && String(state.settings.gateAfter).startsWith('4-')) {
     box.append(el('div', 'inn-sum-row').appendChild(para(strings['P-610'], { gateAfter: state.settings.gateAfter })).parentNode);
   }
