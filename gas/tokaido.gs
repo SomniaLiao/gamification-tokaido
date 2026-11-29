@@ -1651,9 +1651,9 @@ function actionJoin(req) {
     const st = statusLocked(code);
     needStatus(st, ['ready', 'playing']);
     if (recorderHashes(code)[team]) {
-      // 已有記錄員。若就是這台裝置（上一次的回應在路上遺失、逾時後重送），重新發給身分字串，
-      // 舊的作廢。其他裝置成為同行者（D-127）
-      if (recorderDevice(code, team) !== deviceHash) return { role: 'companion' };
+      // 已有記錄員。若就是這台裝置在 2 分鐘內取得的（上一次的回應在路上遺失、逾時後重送），
+      // 重新發給身分字串，舊的作廢。其他情況成為同行者（D-127、D-133）
+      if (!recentSameDevice(code, team, deviceHash)) return { role: 'companion' };
       const again = addRecorder(code, team, deviceHash);
       refreshRoom(code);
       return { role: 'recorder', token: again };
@@ -1673,16 +1673,25 @@ function actionJoin(req) {
   });
 }
 
-/** 這一組有效的記錄員是由哪一台裝置取得的（裝置代碼的雜湊）。沒有時回傳空字串 */
-function recorderDevice(code, team) {
+// 同一台裝置可以重新取得身分的期限（秒，D-133）。回應遺失後的重送都在這段時間內。
+// 超過後回到原本的規則（D-40）：同一台裝置也要接手或輸入交接碼
+const RESEND_SECONDS = 120;
+
+/**
+ * 這一組有效的身分是否由這台裝置取得，而且發出還不到 RESEND_SECONDS 秒（D-127、D-133）。
+ * 裝置代碼存在 localStorage，不設期限時，共用的裝置上後來的人也能換到記錄員身分
+ */
+function recentSameDevice(code, team, deviceHash) {
   const tb = readTable('記錄員');
   for (let i = tb.rows.length - 1; i >= 0; i--) {
     const r = tb.rows[i];
     if (String(r[tb.col['房間碼']]) === code && String(r[tb.col['組別']]) === team && String(r[tb.col['狀態']]) === '有效') {
-      return String(r[tb.col['裝置代碼雜湊']]);
+      const created = r[tb.col['建立時間']];
+      const fresh = created instanceof Date && Date.now() - created.getTime() < RESEND_SECONDS * 1000;
+      return fresh && String(r[tb.col['裝置代碼雜湊']]) === deviceHash;
     }
   }
-  return '';
+  return false;
 }
 
 /** poll：同 state，兼作記錄員的心跳，另附舊手機的未送出紀錄 */
@@ -1789,13 +1798,14 @@ function actionClaim(req) {
       set('交接碼錯誤次數', 0);
       set('解除鎖定', false);
     }
-    // 這台裝置已經是記錄員（上一次的回應遺失後重送）：重新發給身分字串（D-127）
-    if (recorderHashes(code)[team] && recorderDevice(code, team) === deviceHash) {
+    if (count >= CLAIM_LIMIT) throw new ApiError('locked');
+    // 這台裝置在 2 分鐘內以交接碼成為記錄員（上一次的回應遺失後重送）：重新發給身分字串。
+    // 鎖定的檢查在前面，成功的 claim 會把錯誤次數歸零，所以正常的重送不受影響（D-127、D-133）
+    if (recorderHashes(code)[team] && recentSameDevice(code, team, deviceHash)) {
       const again = addRecorder(code, team, deviceHash);
       refreshRoom(code);
       return { token: again };
     }
-    if (count >= CLAIM_LIMIT) throw new ApiError('locked');
 
     const hash = recorderHashes(code)[team];
     if (!hash || handoffCode(hash) !== req.code) {
@@ -1822,8 +1832,8 @@ function actionTakeover(req) {
     const st = statusLocked(code);
     needStatus(st, ['playing', 'reflecting']);
     if (!teamRow(code, team)) throw new ApiError('bad_request');
-    // 這台裝置已經是記錄員時直接重新發給（D-127），否則要等記錄員超過接手門檻
-    if (recorderHashes(code)[team] && recorderDevice(code, team) !== deviceHash) {
+    // 這台裝置在 2 分鐘內取得身分時直接重新發給（D-127、D-133），否則要等記錄員超過接手門檻
+    if (recorderHashes(code)[team] && !recentSameDevice(code, team, deviceHash)) {
       const b = Number(cache().get('beat:' + code + ':' + team));
       if (!b) {
         // 心跳不存在時視為剛聯繫
