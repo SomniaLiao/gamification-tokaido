@@ -157,7 +157,8 @@ const SHEET_DEFS = [
   },
   {
     name: '紀錄',
-    headers: ['房間碼', '桌', '紀錄編號', '組別', '種類', '對象紀錄', '位置', '內容', '伺服器時間', '作廢'],
+    // 序號：伺服器寫入的遞增數字，判定抵達的先後。教師排序或刪除列也不會改變（D-124）
+    headers: ['房間碼', '桌', '紀錄編號', '組別', '種類', '對象紀錄', '位置', '內容', '伺服器時間', '作廢', '序號'],
     text: ['房間碼', '紀錄編號', '組別', '種類', '對象紀錄', '位置', '內容'],
     checkbox: ['作廢'],
   },
@@ -471,6 +472,7 @@ function buildStructure() {
 
   buildSettingRows();
   buildPromptRows();
+  protectRecords();
 
   // 新試算表原有的空白分頁（工作表1）沒有資料時刪除，讓分頁只有規格書的 8 個
   ss.getSheets().forEach(function (sh) {
@@ -531,6 +533,33 @@ function buildPromptRows() {
     sheet.getRange(1, c + 1, last, 1).protect().setDescription('tokaido-prompt-ids').setWarningOnly(true);
   });
   checkAllPrompts();
+}
+
+/**
+ * 「紀錄」分頁：除了「作廢」欄，整個分頁設為「編輯前警告」（D-124）。
+ * 教師排序、刪除或修改內容時，試算表會先詢問。程式的寫入不受影響
+ */
+function protectRecords() {
+  const tb = readTable('紀錄');
+  const sheet = tb.sheet;
+  sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) {
+    if (p.getDescription() === 'tokaido-records') p.remove();
+  });
+  // 以整欄的 A1 寫法（例如 J:J）排除作廢欄，之後新增的列也包含在內
+  const letter = columnLetter(tb.col['作廢'] + 1);
+  sheet.protect().setDescription('tokaido-records').setWarningOnly(true)
+    .setUnprotectedRanges([sheet.getRange(letter + ':' + letter)]);
+}
+
+/** 欄位編號（從 1 起）轉為 A1 寫法的欄名：1 → A、27 → AA */
+function columnLetter(n) {
+  let s = '';
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
 }
 
 /** 在試算表中顯示提示。從編輯器執行而無法顯示對話框時，改用右下角的提示 */
@@ -1152,7 +1181,7 @@ function rebuildSnapshot(code, st) {
   recTb.rows.forEach(function (r, i) {
     if (String(r[recTb.col['房間碼']]) !== code) return;
     const rec = {
-      seq: recTb.rowNumbers[i],  // 試算表中的列號，用於判定抵達的先後（規格書第 8.1 節第三點）
+      seq: recordSeq(r, recTb.col, recTb.rowNumbers[i]),  // 判定抵達的先後（規格書第 8.1 節第三點、D-124）
       id: String(r[recTb.col['紀錄編號']]),
       team: String(r[recTb.col['組別']]),
       kind: String(r[recTb.col['種類']]),
@@ -1165,6 +1194,8 @@ function rebuildSnapshot(code, st) {
     if (rec.kind === 'reconcile' && !rec.void) reconciled[rec.team] = true;
     records.push(rec);
   });
+  // 教師排序過分頁時，列的順序與登記的先後不同，所以依序號重新排列
+  records.sort(function (a, b) { return a.seq - b.seq; });
 
   const recorders = {};
   recorderTb.rows.forEach(function (r) {
@@ -1231,6 +1262,14 @@ function rebuildSnapshot(code, st) {
   c.putAll(meta, SIX_HOURS);
   putLarge('snap:' + code, JSON.stringify({ rev: rev, content: content }), SIX_HOURS);
   return { rev: rev, room: room, teams: teams, records: records, reflections: reflections };
+}
+
+/**
+ * 一筆紀錄的序號。序號欄空白時（加上序號欄之前寫入的紀錄）以列號代替
+ */
+function recordSeq(r, col, rowNumber) {
+  const n = Number(r[col['序號']]);
+  return n > 0 ? n : rowNumber;
 }
 
 /** 讀取快照。快取被清除時從試算表重建 */
@@ -1629,11 +1668,14 @@ function actionRecord(req) {
     const tb = readTable('紀錄');
     const c = tb.col;
     let hasReconcile = false;
+    let maxSeq = 0;
     for (let i = 0; i < tb.rows.length; i++) {
       const r = tb.rows[i];
+      // 序號在整個分頁中遞增（不分房間），計算時包含所有房間的列
+      maxSeq = Math.max(maxSeq, recordSeq(r, c, tb.rowNumbers[i]));
       if (String(r[c['房間碼']]) !== code) continue;
       if (String(r[c['紀錄編號']]) === rec.id) {
-        return { time: toIso(r[c['伺服器時間']]), seq: tb.rowNumbers[i], duplicate: true };
+        return { time: toIso(r[c['伺服器時間']]), seq: recordSeq(r, c, tb.rowNumbers[i]), duplicate: true };
       }
       if (String(r[c['組別']]) === team && String(r[c['種類']]) === 'reconcile' && r[c['作廢']] !== true) hasReconcile = true;
     }
@@ -1641,9 +1683,10 @@ function actionRecord(req) {
     if (hasReconcile && CORRECTION_KINDS.indexOf(rec.kind) >= 0) throw new ApiError('reconciled');
 
     const now = new Date();
-    const seq = appendObject('紀錄', {
+    const seq = maxSeq + 1;
+    appendObject('紀錄', {
       '房間碼': code, '桌': 1, '紀錄編號': rec.id, '組別': team, '種類': rec.kind,
-      '對象紀錄': rec.target || '', '位置': rec.at, '內容': rec.json, '伺服器時間': now,
+      '對象紀錄': rec.target || '', '位置': rec.at, '內容': rec.json, '伺服器時間': now, '序號': seq,
     });
 
     if (rec.kind === 'reconcile') {
