@@ -139,6 +139,24 @@ export function supplementPlaces(state, team) {
 }
 
 /**
+ * 這次停留是否已登記到上限（補登，第 8.8 節第二點第三項）：
+ * 村莊 3 張、神社 3 枚、溫泉與邂逅各 1 張、旅館 1 份膳食、風景區與農家各 1 次
+ */
+export function stopFull(state, team, at) {
+  const place = state.route.places.get(at);
+  if (!place || place.kind === 'gate') return true;
+  const acts = stopActs(state, team, at);
+  switch (place.kind) {
+    case 'village': return acts.reduce((n, a) => n + (a.buy?.length ?? 0), 0) >= VILLAGE_MAX_BUY;
+    case 'shrine': return acts.reduce((n, a) => n + (a.donate ?? 0), 0) >= SHRINE_MAX_DONATE;
+    case 'hotspring': return acts.some((a) => a.value || a.none);
+    case 'encounter': return acts.some((a) => a.enc || a.none);
+    case 'inn': return acts.some((a) => a.meal !== undefined);
+    default: return acts.length > 0; // 風景區、農家
+  }
+}
+
+/**
  * 錢幣調整（第 8.8 節第三點）：只在旅館與江戶、每間旅館一次、−3 至 ＋3 不含 0、調整後不得為負
  */
 export function adjustCheck(state, team, innId, delta) {

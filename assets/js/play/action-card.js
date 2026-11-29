@@ -331,11 +331,12 @@ function settingVars(settings) {
 }
 
 /**
- * 建立行動卡。回傳 { card, record }：record 為可以登記時的 { at, body }，不完整時為 null
+ * 建立行動卡。mode：move（登記）、edit（修改，第 8.8 節第一點）、supplement（補登，第 8.8 節第二點）。
+ * 可以登記時呼叫 onRegister({ at, gate, act })
  * target：conditions.targetsFor 中這個位置的項目（toll 為越過関所要付的錢幣）
  * draft：{ at, gate, buy, value, donate, enc, card, pano, meal, ..., redraw() }
  */
-export function actionCard(strings, data, state, team, { target, draft, myTurn, onRegister }) {
+export function actionCard(strings, data, state, team, { target, draft, myTurn, onRegister, mode = 'move', canMove = true, onCancel }) {
   const place = state.route.places.get(draft.at);
   const t = state.teams.get(team);
   const block = data.locations.find((b) => b.kind === (place.kind === 'inn' ? 'inn' : place.kind));
@@ -356,8 +357,15 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   card.append(head);
 
   const body = el('div', 'card-body');
+  // 修改：原本的內容已經帶入（P-402）。別組已經登記時不能改位置（P-403）
+  if (mode === 'edit') {
+    body.append(label(strings, 'P-401'), para(strings['P-402'], null, 'card-note'));
+    if (!canMove) body.append(para(strings['P-403'], null, 'card-note'));
+  }
+  if (mode === 'supplement') body.append(label(strings, 'P-410'));
   // 越過関所：先選「付 N 枚通過」或「停在関所」（第 8.3 節第五點、醒目並列）
-  const crosses = Boolean(target && target.toll);
+  // 補登不移動棋子，沒有関所的選項
+  const crosses = mode !== 'supplement' && Boolean(target && target.toll);
   const atGateBefore = t.pos.at === 'GATE';
   if (crosses) {
     body.append(label(strings, 'P-310'));
@@ -416,7 +424,9 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
     const text = { zh: names.map((n) => n.zh).join('、'), ja: names.map((n) => n.ja).join('、') };
     foot.append(para(strings['P-303'], { text }, 'card-missing'));
   }
-  if (!myTurn) foot.append(para(strings['P-241'], null, 'card-missing'));
+  // 修正類不需要輪到本組（步調保護只提示，第 8.8 節第七點）
+  const needTurn = mode === 'move';
+  if (needTurn && !myTurn) foot.append(para(strings['P-241'], null, 'card-missing'));
 
   // 完整規則：說明頁的落腳地圖鑑，新分頁開啟（第 10.6.2 節第一點）
   const rules = el('a', 'btn');
@@ -431,14 +441,22 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
   let record = null;
   const complete = !gateMissing && !missing.length && !result.over && t.coins - spend >= 0;
   if (complete) {
-    if (stopAtGate) record = { at: 'GATE', body: { gate: 'stop', act: null } };
+    if (stopAtGate) record = { at: 'GATE', gate: 'stop', act: null };
     else {
-      const gate = crosses ? 'pay' : (atGateBefore && place.seq > state.route.gate?.seq ? 'free' : null);
-      record = { at: draft.at, body: { gate, act: result.act } };
+      const gate = mode === 'supplement' ? null : crosses ? 'pay' : (atGateBefore && place.seq > state.route.gate?.seq ? 'free' : null);
+      record = { at: draft.at, gate, act: result.act };
     }
   }
-  submit.disabled = !record || !myTurn;
-  submit.addEventListener('click', () => { if (record && myTurn) onRegister(record); });
+  const allowed = needTurn ? myTurn : true;
+  submit.disabled = !record || !allowed;
+  submit.addEventListener('click', () => { if (record && allowed) onRegister(record); });
+  if (onCancel) {
+    const cancel = el('button', 'btn');
+    cancel.type = 'button';
+    cancel.append(inline(strings['P-329']));
+    cancel.addEventListener('click', onCancel);
+    foot.append(cancel);
+  }
   foot.append(rules, submit);
   card.append(foot);
   return card;
@@ -447,5 +465,20 @@ export function actionCard(strings, data, state, team, { target, draft, myTurn, 
 /** 新的填寫狀態 */
 export function newDraft(at, redraw) {
   return { at, gate: null, buy: [], villageCat: null, shokuninCat: null, value: null, donate: null, enc: null, card: null, pano: null, meal: null, redraw };
+}
+
+/** 修改：由原本的內容建立填寫狀態（P-402「原本的內容已經帶入」） */
+export function draftFrom(at, gate, act, redraw) {
+  const d = newDraft(at, redraw);
+  d.gate = gate === 'pay' || gate === 'stop' ? gate : null;
+  if (!act) return d;
+  if (act.buy) d.buy = act.buy.slice();
+  if (act.value) d.value = act.value;
+  if (act.donate) d.donate = act.donate;
+  if (act.enc) d.enc = act.enc;
+  if (act.card) d.card = act.card;
+  if (act.pano) d.pano = act.pano;
+  if (act.meal) d.meal = act.meal;
+  return d;
 }
 

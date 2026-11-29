@@ -142,6 +142,10 @@ const CALLS = {
     const { state } = stateOf(input, data);
     return cond.supplementPlaces(state, input.team);
   },
+  stopFull(input, data) {
+    const { state } = stateOf(input, data);
+    return cond.stopFull(state, input.team, input.at);
+  },
   adjust(input, data) {
     const { state } = stateOf(input, data);
     return cond.adjustCheck(state, input.team, input.inn, input.delta);

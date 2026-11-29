@@ -288,3 +288,14 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 /* 頁首第二列：寬度不夠時換行，房間碼不被擠出畫面 */
 .play-head-row { flex-wrap: wrap; }
 .play-head .play-stats { flex-wrap: wrap; row-gap: 0; }
+
+/* ---------- 修正與對帳（P2-5） ---------- */
+.menu-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; }
+.menu-wrap .menu-bar { position: static; }
+.menu-panel { display: grid; gap: 0.4rem; max-width: 30rem; margin: 0 auto; padding: 0.75rem; border-top: 1px solid var(--c-rikyu); background: var(--c-hakuji); box-shadow: 0 -2px 8px rgb(23 24 75 / 0.12); }
+.menu-item { width: 100%; min-height: 48px; }
+.confirm-box { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.6rem 0.75rem 0; padding: 0.5rem 0.9rem; border: 1px dashed var(--c-rikyu); border-radius: 10px; }
+.corr-panel .card-head { padding-bottom: 0.25rem; }
+.place-btn { min-height: 44px; }
+.inn-sum-toggle { position: absolute; top: 0.5rem; right: 3.5rem; }
+.edo th { text-align: left; font-weight: 400; }

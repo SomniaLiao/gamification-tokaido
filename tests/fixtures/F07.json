@@ -516,6 +516,245 @@
    }
   },
   {
+   "label": "補登的上限：村莊買了 2 張：還可以補登",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-01"
+   },
+   "expect": false
+  },
+  {
+   "label": "補登的上限：村莊已買 3 張：到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V06"
+        ]
+       },
+       "newVisit": false
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-01"
+   },
+   "expect": true
+  },
+  {
+   "label": "補登的上限：村莊一張都沒買：還可以補登",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": []
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-01"
+   },
+   "expect": false
+  },
+  {
+   "label": "補登的上限：神社捐了 3 枚：到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 3
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-02"
+   },
+   "expect": true
+  },
+  {
+   "label": "補登的上限：溫泉已登記：到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-05"
+   },
+   "expect": true
+  },
+  {
+   "label": "補登的上限：溫泉的登記被作廢：可以補登",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      },
+      "id": "h1"
+     }
+    ],
+    "team": "mizu",
+    "at": "1-05",
+    "voids": [
+     "h1"
+    ]
+   },
+   "expect": false
+  },
+  {
+   "label": "補登的上限：邂逅已登記：到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "samurai"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-03"
+   },
+   "expect": true
+  },
+  {
+   "label": "補登的上限：旅館已登記膳食：到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M02"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "INN-1"
+   },
+   "expect": true
+  },
+  {
+   "label": "補登的上限：風景區已登記：到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-04"
+   },
+   "expect": true
+  },
+  {
+   "label": "補登的上限：沒有停過的落腳地（補登的停留）：沒有到上限",
+   "call": "stopFull",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-04"
+   },
+   "expect": false
+  },
+  {
    "label": "錢幣調整：0 不行",
    "call": "adjust",
    "input": {

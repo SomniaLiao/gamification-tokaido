@@ -9,10 +9,12 @@ import { readText, writeText, remove } from '../storage.js';
 import { notice, orderView, roleNote, roomForm, teamLabel, teamPicker, waitingView } from './join.js';
 import { buildState, boardOf } from '../game/state.js';
 import { whoseTurn } from '../game/route.js';
-import { targetsFor } from '../game/conditions.js';
+import { editInfo, repositionCheck, stopFull, supplementPlaces, targetsFor } from '../game/conditions.js';
 import { teamScore } from '../game/score.js';
 import { hintBar, routeMap, statsRow } from './map.js';
-import { actionCard, newDraft } from './action-card.js';
+import { actionCard, draftFrom, newDraft } from './action-card.js';
+import { confirmBox, menuBar, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
+import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { saveJourney } from './journey.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -54,8 +56,22 @@ const state = {
   countdown: null,     // V5：剩下的秒數，null 表示沒有倒數
   expired: false,      // V5：時間到
   wasMyTurn: false,
+  // ---------- 修正與對帳（P2-5） ----------
+  mode: null,          // edit、supplement-ask、supplement-pick、supplement、reposition
+  edit: null,          // { root, versionId, canMove }
+  supp: null,          // { at, isNew }
+  repo: null,          // { at }
+  menuOpen: false,
+  confirmUntil: 0,     // 登記後 30 秒顯示「剛才的內容正確嗎？」
+  flash: null,         // 修正後的提示（P-405、P-419、P-433、P-445 等）
+  coinOk: new Set(),   // 錢幣對帳按了〔一樣〕的旅館
+  collapsed: new Set(),// 收合的小整理
+  adjustOpen: false,
+  adjustValue: null,
 };
 let queue = null;
+// 伺服器已收到、但快照還沒讀回來的紀錄。這段時間仍算進畫面，避免分數短暫退回
+let sent = [];
 let countdownTimer = null;
 let poller = null;
 let langButton = null;  // 〔文〕按鈕只建立一次，避免重複加上事件監聽
@@ -219,9 +235,11 @@ function allRecords(extra) {
   const records = state.snap.records.slice();
   const known = new Set(records.map((r) => r.id));
   let seq = records.reduce((m, r) => Math.max(m, r.seq), 0);
+  sent = sent.filter((rec) => !known.has(rec.id));
   const pending = queue ? queue.pending().map((x) => x.rec) : [];
-  for (const rec of [...pending, ...(extra ? [extra] : [])]) {
+  for (const rec of [...sent, ...pending, ...(extra ? [extra] : [])]) {
     if (known.has(rec.id)) continue;
+    known.add(rec.id); // 同一筆不重複加入（已送出與佇列中）
     seq += 1;
     records.push({ ...rec, team: state.team, seq, void: false, target: rec.target ?? null });
   }
@@ -230,6 +248,21 @@ function allRecords(extra) {
 
 function gameState(extra) {
   return buildState({ room: state.snap.room, teams: state.snap.teams, records: allRecords(extra) }, state.data);
+}
+
+/** 修改：排除這次停留（登記與之前的修改）後的狀態。行動卡的錢幣、已售出的卡依此計算 */
+function gameStateWithout(rootId) {
+  const records = allRecords();
+  const drop = new Set([rootId]);
+  for (const r of records) if (r.kind === 'edit' && drop.has(r.target)) drop.add(r.id);
+  return buildState({ room: state.snap.room, teams: state.snap.teams, records: records.filter((r) => !drop.has(r.id)) }, state.data);
+}
+
+/** 位置的名稱（落腳地圖鑑的名稱） */
+function placeName(game, at) {
+  const place = game.route.places.get(at);
+  const block = state.data.locations.find((b) => b.kind === place.kind);
+  return block ? block.title : { zh: '', ja: '' };
 }
 
 function playView() {
@@ -259,9 +292,17 @@ function playView() {
   if (state.expired && myTurn) parts.push(notice(s, ['P-212'], 'warn'));
 
   // V5 時間到時，已開啟的行動卡若不是剩下的位置就關閉（第 8.7 節 V5 第三點）
-  if (state.selected && !targets.some((x) => x.at === state.selected && x.ok)) {
+  if (!state.mode && state.selected && !targets.some((x) => x.at === state.selected && x.ok)) {
     state.selected = null;
     state.draft = null;
+  }
+  // 步調保護：輪到本組而記錄員正在修正（第 8.8 節第七點）
+  if (state.mode && myTurn) parts.push(notice(s, ['P-213'], 'warn'));
+  if (state.flash) parts.push(notice(s, [state.flash.id], 'info', state.flash.vars));
+  if (state.mode && recorder) {
+    parts.push(...correctionView(game, myTurn));
+    parts.push(menu(game));
+    return parts;
   }
   parts.push(routeMap(s, state.data, game, team, {
     full: state.full,
@@ -283,9 +324,199 @@ function playView() {
   }));
 
   if (state.pop) parts.push(scorePop(state.pop));
+  // 登記後 30 秒：「剛才的內容正確嗎？〔修改〕」（D-62）
+  if (recorder && Date.now() < state.confirmUntil) parts.push(confirmBox(s, startEdit));
   if (recorder && state.selected && state.draft) {
     const target = targets.find((x) => x.at === state.selected);
     parts.push(actionCard(s, state.data, game, team, { target, draft: state.draft, myTurn, onRegister: register }));
+  }
+  // 旅館小整理：本組在旅館登記膳食之後，到下一段出發為止（第 10.7 節）
+  const innNo = /^INN-[1-4]$/.test(t.pos.at) ? t.pos.at : null;
+  if (innNo && stopFull(game, team, innNo)) {
+    parts.push(innSummary(s, game, team, {
+      inn: innNo,
+      collapsed: state.collapsed.has(innNo),
+      onToggle: () => { if (state.collapsed.has(innNo)) state.collapsed.delete(innNo); else state.collapsed.add(innNo); render(); },
+      coinOk: state.coinOk.has(innNo),
+      onSame: () => { state.coinOk.add(innNo); render(); },
+      onSupplement: recorder ? startSupplement : () => {},
+      onEdit: recorder ? startEdit : () => {},
+      adjust: {
+        open: state.adjustOpen,
+        value: state.adjustValue,
+        onOpen: () => { state.adjustOpen = true; render(); },
+        onPick: (d) => { state.adjustValue = d; render(); },
+        onConfirm: () => registerAdjust(innNo),
+      },
+      roomPrompts: state.snap.room.prompts,
+      prompts: state.data.prompts,
+    }));
+    // 江戶：對帳（第 10.8 節）
+    if (innNo === 'INN-4') {
+      const waiting = [...game.teams.values()].filter((o) => !o.reconciled).map((o) => o.team);
+      parts.push(edoReconcile(s, game, team, state.data, {
+        reconciled: t.reconciled,
+        waiting,
+        onDone: registerReconcile,
+        onEdit: startEdit,
+        onSupplement: startSupplement,
+      }));
+    }
+  }
+  if (recorder) parts.push(menu(game));
+  return parts;
+}
+
+// ---------- 修正類（第 8.8 節、P2-5） ----------
+
+/** 最下方的選單：修改、補登、修正位置。V5 倒數中與對帳完成後變灰 */
+function menu(game) {
+  const s = state.strings;
+  const t = game.teams.get(state.team);
+  const counting = state.countdown !== null && state.countdown !== undefined;
+  return menuBar(s, {
+    open: state.menuOpen,
+    onToggle: () => { state.menuOpen = !state.menuOpen; render(); },
+    disabled: counting || t.reconciled,
+    reasonText: counting ? s['P-450'] : t.reconciled ? s['E-404'] : null,
+    items: [
+      { id: 'P-221', onClick: startEdit },
+      { id: 'P-222', onClick: startSupplement },
+      { id: 'P-223', onClick: startReposition },
+    ],
+  });
+}
+
+function exitMode() {
+  state.mode = null;
+  state.edit = null;
+  state.supp = null;
+  state.repo = null;
+  state.draft = null;
+  state.selected = null;
+  state.reason = null;
+  render();
+}
+
+function flash(id, vars) {
+  state.flash = { id, vars };
+  setTimeout(() => { if (state.flash && state.flash.id === id) { state.flash = null; render(); } }, 5000);
+}
+
+/** 修改：對象為本組最後一筆登記或補登，原本的內容帶入行動卡（第 8.8 節第一點） */
+function startEdit() {
+  const game = gameState();
+  const info = editInfo(game, allRecords(), state.team);
+  state.menuOpen = false;
+  if (!info.allowed) {
+    flash(info.reason === 'reconciled' ? 'E-404' : 'P-404');
+    render();
+    return;
+  }
+  const version = game.effects.find((e) => e.rootId === info.target);
+  const at = version ? version.at : info.at;
+  state.edit = { root: info.target, versionId: version ? version.id : info.target, canMove: info.canMove, kind: version ? version.kind : 'move' };
+  state.mode = 'edit';
+  state.selected = at;
+  state.draft = draftFrom(at, version ? version.gate : null, version ? version.act : null, render);
+  render();
+}
+
+/** 補登：不在旅館時先詢問（第 8.8 節第七點） */
+function startSupplement() {
+  const game = gameState();
+  const t = game.teams.get(state.team);
+  state.menuOpen = false;
+  state.mode = /^INN-[1-4]$/.test(t.pos.at) ? 'supplement-pick' : 'supplement-ask';
+  render();
+}
+
+function startReposition() {
+  state.menuOpen = false;
+  state.mode = 'reposition';
+  state.repo = { at: null };
+  render();
+}
+
+/** 修正中的畫面：修改、補登、修正位置 */
+function correctionView(game, myTurn) {
+  const s = state.strings;
+  const team = state.team;
+  const parts = [];
+  if (state.mode === 'edit') {
+    // 以「沒有這次停留」的狀態計算可以選的位置、錢幣與卡片
+    const base = gameStateWithout(state.edit.root);
+    const all = targetsFor(base, team);
+    const targets = state.edit.canMove && state.edit.kind === 'move'
+      ? all
+      : all.map((x) => (x.at === state.selected ? x : { ...x, ok: false, reason: x.ok ? null : x.reason }));
+    parts.push(routeMap(s, state.data, base, team, {
+      full: state.full,
+      selected: state.selected,
+      reason: state.reason,
+      targets: targets.length ? targets : [{ at: state.selected, ok: true, toll: 0 }],
+      onSelect: (at) => {
+        state.reason = null;
+        if (at !== state.draft.at) state.draft = newDraft(at, render);
+        state.selected = at;
+        render();
+      },
+      onReason: (id) => { state.reason = state.edit.canMove ? id : 'P-403'; render(); },
+      onToggle: () => { state.full = !state.full; render(); },
+    }));
+    const target = all.find((x) => x.at === state.selected) ?? { at: state.selected, ok: true, toll: 0 };
+    parts.push(actionCard(s, state.data, base, team, {
+      target, draft: state.draft, myTurn, mode: 'edit', canMove: state.edit.canMove,
+      onRegister: registerEdit, onCancel: exitMode,
+    }));
+  } else if (state.mode === 'supplement-ask') {
+    parts.push(supplementAsk(s, () => { state.mode = 'supplement-pick'; render(); }, exitMode));
+  } else if (state.mode === 'supplement-pick') {
+    const places = supplementPlaces(game, team);
+    parts.push(supplementPicker(s, {
+      visited: places.visited,
+      newVisit: places.newVisit,
+      names: (at) => placeName(game, at),
+      onPick: (at, isNew) => {
+        if (stopFull(game, team, at)) {
+          flash('P-418');
+          render();
+          return;
+        }
+        state.mode = 'supplement';
+        state.supp = { at, isNew };
+        state.draft = newDraft(at, render);
+        render();
+      },
+      onCancel: exitMode,
+    }));
+  } else if (state.mode === 'supplement') {
+    parts.push(actionCard(s, state.data, game, team, {
+      target: null, draft: state.draft, myTurn, mode: 'supplement', onRegister: registerSupplement, onCancel: exitMode,
+    }));
+  } else if (state.mode === 'reposition') {
+    // 修正位置：路線圖上任何位置都可以點，空著的位置才能確認（第 8.8 節的表格）
+    const targets = game.route.list.filter((p) => p.id !== 'INN-0').map((p) => ({ at: p.id, ok: true, toll: 0 }));
+    parts.push(routeMap(s, state.data, game, team, {
+      full: state.full,
+      selected: state.repo.at,
+      reason: state.reason,
+      targets,
+      onSelect: (at) => {
+        const why = repositionCheck(game, team, at);
+        state.reason = why ? 'P-432' : null;
+        state.repo.at = why ? null : at;
+        render();
+      },
+      onReason: (id) => { state.reason = id; render(); },
+      onToggle: () => { state.full = !state.full; render(); },
+    }));
+    parts.push(repositionPanel(s, {
+      at: state.repo.at,
+      name: state.repo.at ? placeName(game, state.repo.at) : null,
+      onConfirm: registerReposition,
+      onCancel: exitMode,
+    }));
   }
   return parts;
 }
@@ -319,7 +550,7 @@ function scorePop(pop) {
 
 /** 登記：組成紀錄，放入佇列送出（第 9.2.3 節、第 10.6.4 節） */
 function register(record) {
-  const rec = { id: api.randomId(), kind: 'move', target: null, at: record.at, body: record.body };
+  const rec = { id: api.randomId(), kind: 'move', target: null, at: record.at, body: { gate: record.gate, act: record.act } };
   const before = gameState();
   const after = gameState(rec);
   const b = before.teams.get(state.team);
@@ -329,7 +560,7 @@ function register(record) {
   state.pop = {
     points: teamScore(after, state.team, state.data).total - teamScore(before, state.team, state.data).total,
     // 得分動畫的錢幣：行動拿到的錢幣（農家、公家）。通行費與花費另外反映在頁首的錢幣
-    coins: a.coins - b.coins + (record.body.gate === 'pay' ? after.settings.gateFee : 0),
+    coins: a.coins - b.coins + (record.gate === 'pay' ? after.settings.gateFee : 0),
     panoFirst: Boolean(effect && effect.pano && effect.pano.first),
   };
   if (state.pop.points <= 0 && state.pop.coins <= 0 && !state.pop.panoFirst) state.pop = null;
@@ -338,9 +569,51 @@ function register(record) {
   state.draft = null;
   state.reason = null;
   state.expired = false;
+  // 登記後 30 秒內顯示「剛才的內容正確嗎？〔修改〕」，之後收進選單（D-62）
+  state.confirmUntil = Date.now() + 30000;
+  setTimeout(render, 30000);
   queue.add(rec);
   saveJourney(state.room, state.team, after, teamScore(after, state.team, state.data).total);
   render();
+}
+
+/** 修正類的紀錄：放入佇列，畫面立即重算 */
+function sendCorrection(rec, flashId) {
+  queue.add({ id: api.randomId(), target: null, ...rec });
+  if (flashId) flash(flashId);
+  state.confirmUntil = 0;
+  const game = gameState();
+  saveJourney(state.room, state.team, game, teamScore(game, state.team, state.data).total);
+  exitMode();
+}
+
+function registerEdit(record) {
+  sendCorrection({ kind: 'edit', target: state.edit.versionId, at: record.at, body: { gate: record.gate, act: record.act } }, 'P-405');
+}
+
+function registerSupplement(record) {
+  sendCorrection({ kind: 'supplement', at: state.supp.at, body: { act: record.act, newVisit: state.supp.isNew } }, 'P-419');
+}
+
+function registerReposition() {
+  if (!state.repo || !state.repo.at) return;
+  sendCorrection({ kind: 'reposition', at: state.repo.at, body: {} }, 'P-433');
+}
+
+/** 錢幣調整：每間旅館一次，−3 至 ＋3（第 8.8 節第三點） */
+function registerAdjust(inn) {
+  if (state.adjustValue === null) return;
+  const delta = state.adjustValue;
+  state.adjustOpen = false;
+  state.adjustValue = null;
+  sendCorrection({ kind: 'adjust', at: inn, body: { delta } }, 'P-445');
+}
+
+/** 江戶的對帳完成：送出當下的網站數字，之後不能再修正（第 10.8 節第二點） */
+function registerReconcile() {
+  const game = gameState();
+  const t = game.teams.get(state.team);
+  sendCorrection({ kind: 'reconcile', at: 'INN-4', body: { coins: t.coins, counts: reconcileCounts(game, state.team, state.data) } }, null);
 }
 
 // ---------- V5 倒數（第 8.7 節） ----------
@@ -491,7 +764,10 @@ function startQueue() {
     room: state.room,
     getToken: () => state.token,
     onStatus: (st) => { state.queueStatus = st; renderHead(); },
-    onSent: () => poller?.refresh(),
+    onSent: (rec) => {
+      sent.push(rec);
+      poller?.refresh();
+    },
     onRejected: (rec, res) => {
       const id = REJECT_IDS[res.code] ?? (res.code === 'not_playing' ? (state.snap?.room?.status === 'ready' ? 'E-204' : 'E-205') : 'E-901');
       say([id], 'warn', res.extra ?? {});
@@ -525,7 +801,7 @@ function currentKey() {
   const snap = state.snap;
   if (!snap || !snap.room) return '';
   // 遊戲中：紀錄有變（版本號）或未送出的紀錄有變時重畫
-  if (snap.room.status === 'playing' && state.team) return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}`;
+  if (snap.room.status === 'playing' && state.team) return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}`;
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
   return [snap.room.status, snap.room.order.join(','), teams].join('|');
 }
@@ -587,8 +863,8 @@ async function start() {
   langButton = createLangButton(state.strings['UI-08']);
   try {
     // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供名稱、要做的事、會話句
-    const [route, souvenirs, meals, learn, guide] = await Promise.all(
-      ['route', 'souvenirs', 'meals', 'learn', 'guide'].map((n) => loadJson(`content/${n}.json`)));
+    const [route, souvenirs, meals, learn, guide, prompts] = await Promise.all(
+      ['route', 'souvenirs', 'meals', 'learn', 'guide', 'prompts'].map((n) => loadJson(`content/${n}.json`)));
     const locations = [];
     const walk = (o) => {
       if (Array.isArray(o)) o.forEach(walk);
@@ -598,7 +874,7 @@ async function start() {
       }
     };
     walk(guide);
-    state.data = { route, souvenirs, meals, learn, locations };
+    state.data = { route, souvenirs, meals, learn, locations, prompts: prompts.prompts };
   } catch {
     showLoadError();
     return;
