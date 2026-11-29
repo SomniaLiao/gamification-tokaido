@@ -106,8 +106,8 @@ export function claimPanel(strings, { value, error, busy, onInput, onSubmit, onC
   }
   box.append(body);
   const foot = el('div', 'card-foot');
-  const locked = error && error.id === 'E-303';
-  foot.append(button(strings['P-329'], onCancel), button(strings['P-506'], onSubmit, 'btn btn-primary', busy || locked || !/^\d{4}$/.test(value)));
+  // 鎖定中也可以按：老師在試算表解除後直接重試，還沒解除時伺服器會再回 E-303
+  foot.append(button(strings['P-329'], onCancel), button(strings['P-506'], onSubmit, 'btn btn-primary', busy || !/^\d{4}$/.test(value)));
   box.append(foot);
   return box;
 }
@@ -124,7 +124,7 @@ export function takeoverBox(strings, { seconds, busy, error, onTakeover }) {
 
 /**
  * 新記錄員：舊裝置上沒有送出的紀錄（第 10.4 節第三點、P-520 至 P-524）。
- * items：[{ id, kind, place: { zh, ja }, detail: [{ zh, ja }], dup, canSupplement }]
+ * items：[{ id, kind, place: { zh, ja }, detail: [{ zh, ja }], dup, canSupplement, reason: { id, vars } }]
  * kind 為 P-531 的索引（登記、修改、補登、修正位置、錢幣調整、對帳完成）
  */
 export function orphanPanel(strings, { items, onSupplement, onDiscard, busy }) {
@@ -150,6 +150,8 @@ export function orphanPanel(strings, { items, onSupplement, onDiscard, busy }) {
       button(strings['P-522'], () => onSupplement(item.id), 'btn btn-primary', busy || !item.canSupplement),
     );
     li.append(row);
+    // 不能補登的原因，寫法比照 P-241（按鈕旁的說明）
+    if (item.reason) li.append(para(strings[item.reason.id], item.reason.vars, 'card-missing'));
     list.append(li);
   }
   body.append(list);

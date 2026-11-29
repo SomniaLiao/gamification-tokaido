@@ -40,7 +40,19 @@ export function menuBar(strings, { open, onToggle, items, disabled, reasonText }
     const panel = el('div', 'menu-panel');
     panel.id = 'play-menu';
     if (reasonText) panel.append(para(reasonText, null, 'card-missing'));
-    for (const item of items) panel.append(button(strings[item.id], item.onClick, 'btn menu-item', (disabled && !item.always) || item.disabled));
+    for (const item of items) {
+      if (item.href) {
+        // 說明頁（P-227）：比照 P-302 在新分頁開啟，不離開計分頁
+        const a = el('a', 'btn menu-item');
+        a.href = item.href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.append(inline(strings[item.id]));
+        panel.append(a);
+      } else {
+        panel.append(button(strings[item.id], item.onClick, 'btn menu-item', (disabled && !item.always) || item.disabled));
+      }
+    }
     wrap.append(panel);
   }
   const bar = el('nav', 'menu-bar');

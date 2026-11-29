@@ -359,8 +359,13 @@ function playView() {
       onInput: (v) => {
         const wasReady = /^\d{4}$/.test(state.claimValue);
         state.claimValue = v;
-        // 按鈕的可按狀態改變時才重畫，避免每打一個字就重建輸入框
-        if (wasReady !== /^\d{4}$/.test(v) || state.claimError) { state.claimError = null; render(); }
+        // 按鈕的可按狀態改變時才重畫，避免每打一個字就重建輸入框。
+        // 鎖定的說明（E-303）保留到下一次回應，老師解除後可以直接重試
+        const keep = state.claimError && state.claimError.id === 'E-303';
+        if (wasReady !== /^\d{4}$/.test(v) || (state.claimError && !keep)) {
+          if (!keep) state.claimError = null;
+          render();
+        }
       },
       onSubmit: submitClaim,
       onCancel: exitMode,
@@ -491,6 +496,7 @@ function menu(game) {
       // 交接不受倒數與對帳的限制
       { id: 'P-224', onClick: startHandover, always: true },
       { id: 'P-226', onClick: startRecords, always: true },
+      { id: 'P-227', href: 'index.html' },
     ],
   });
 }
@@ -502,7 +508,7 @@ function companionMenu() {
     onToggle: () => { state.menuOpen = !state.menuOpen; render(); },
     disabled: false,
     reasonText: null,
-    items: [{ id: 'P-225', onClick: startClaim }, { id: 'P-226', onClick: startRecords }],
+    items: [{ id: 'P-225', onClick: startClaim }, { id: 'P-226', onClick: startRecords }, { id: 'P-227', href: 'index.html' }],
   });
 }
 
@@ -621,6 +627,7 @@ function visibleOrphans(game) {
 
 /** 畫面用的清單：種類、位置、內容、可能重複、能否補登 */
 function orphanItems(game) {
+  const s = state.strings;
   const team = state.team;
   const t = game.teams.get(team);
   const records = allRecords().filter((r) => r.team === team && !r.void);
@@ -636,6 +643,10 @@ function orphanItems(game) {
     // 移動類的紀錄只取其行動，補在該位置。位置要在補登的範圍內，且這次停留還沒到上限（第 8.8 節第二點）
     const inRange = places.visited.includes(o.at) || places.newVisit.includes(o.at);
     const canSupplement = Boolean(act) && !t.reconciled && inRange && !stopFull(game, team, o.at);
+    // 不能補登的原因（D-137）：這一種只能捨棄（P-526），或位置已經不能補登（P-527）
+    let reason = null;
+    if (!ACT_KINDS.includes(o.kind)) reason = { id: 'P-526', vars: { text: s['P-531'][KINDS.indexOf(o.kind)] } };
+    else if (!canSupplement) reason = { id: 'P-527', vars: null };
     return {
       id: o.id,
       kind: KINDS.indexOf(o.kind),
@@ -643,6 +654,7 @@ function orphanItems(game) {
       detail: actDetail(act, body),
       dup,
       canSupplement,
+      reason,
     };
   });
 }
