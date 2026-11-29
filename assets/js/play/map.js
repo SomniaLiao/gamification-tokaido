@@ -175,7 +175,7 @@ export function routeMap(strings, data, state, team, { full, selected, reason, t
     wrap.append(p);
   }
   // 第一次顯示、本組移動、切換全程時，把路線捲到本組的位置。其他的重畫（例如點選行動卡的選項）保留原本的位置。
-  // 只捲路線本身（scrollLeft），不用 scrollIntoView，以免整個頁面被捲回路線圖（P2 驗收後的修正）
+  // 只捲路線本身（scrollLeft），不用 scrollIntoView，以免整個頁面被捲回路線圖。直接設定位置，不使用平滑捲動（D-145）
   const key = `${t.pos.at}|${full ? 'full' : seg}`;
   // 路線圖放進頁面之後、繪製之前恢復（queueMicrotask 在同一輪執行，不必等下一個畫面）
   queueMicrotask(() => {

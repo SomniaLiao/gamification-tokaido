@@ -357,4 +357,6 @@ html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
     animation: none !important;
   }
   html { scroll-behavior: auto; }
+  /* 計分頁的路線圖：自動捲到本組位置時不使用平滑捲動（D-145） */
+  .route-scroll { scroll-behavior: auto; }
 }
