@@ -83,6 +83,7 @@ const state = {
   recovering: false,   // 剛離開離線模式，等佇列送完時顯示 E-108
   recovered: false,    // 顯示 E-108 中
   sendFailed: false,   // 這個頁面送出紀錄失敗過（重試或伺服器忙碌），佇列送完時重設
+  clockOffset: 0,      // 伺服器時間 − 這台裝置的時間（毫秒），預定結束的提醒以伺服器時間計算
 };
 // 連續這麼久所有請求都失敗時進入離線模式（第 10.5 節）
 const OFFLINE_MS = 60000;
@@ -190,9 +191,30 @@ function renderNotices() {
     if (state.recovered) list.push(notice(s, ['E-108'], 'info'));
   }
   const status = state.snap?.room?.status;
+  // 預定結束的提醒（P-214、D-52）：進入「提前提醒」的範圍時，各組都顯示
+  const left = plannedLeft();
+  if (state.team && status === 'playing' && left !== null) list.push(notice(s, ['P-214'], 'warn', { minutes: left }));
   if (state.team && status === 'reflecting') list.push(notice(s, ['E-205'], 'info'));
   if (state.team && status === 'closed') list.push(notice(s, ['E-203'], 'info'));
   notices.replaceChildren(...list);
+}
+
+/**
+ * 距離預定結束還有幾分鐘（無條件進位）。沒有預定結束時刻、還沒進入提前提醒的範圍、或已經過了時回傳 null。
+ * 以伺服器時間計算，學生手機的時鐘不準也不受影響
+ */
+function plannedLeft() {
+  const end = Date.parse(state.snap?.room?.plannedEnd ?? '');
+  if (!Number.isFinite(end)) return null;
+  const ms = end - (Date.now() + state.clockOffset);
+  const remind = (state.settings().remindMinutes ?? 5) * 60000;
+  return ms > 0 && ms <= remind ? Math.ceil(ms / 60000) : null;
+}
+
+/** 讀到伺服器時間時，記下與這台裝置的差距 */
+function syncClock(data) {
+  const t = Date.parse(data?.serverTime ?? '');
+  if (Number.isFinite(t)) state.clockOffset = t - Date.now();
 }
 
 function say(ids, kind = 'warn', vars) {
@@ -1129,6 +1151,7 @@ async function enterRoom(code) {
     }
   } else {
     state.snap = res.data;
+    syncClock(res.data);
     saveSnapshot(res.data);
   }
   // 網址只留房間碼，重新整理後不必再輸入（其他教師的網址存在 tkd.api）
@@ -1319,6 +1342,7 @@ function receive(data) {
   if (data.same) return;
   const before = state.snap;
   state.snap = data;
+  syncClock(data);
   saveSnapshot(data);
   companionPop(before);
   if (currentKey() !== viewKey) render();
@@ -1414,7 +1438,8 @@ async function start() {
   api.deviceId(); // 第一次開啟計分頁時產生裝置代碼（第 12.3 節）
   registerOffline();
   // 黃色橫幅的門檻（分鐘）要定時檢查：佇列重試的間隔最長 60 秒，只靠狀態更新會晚出現
-  setInterval(() => { if (state.queueStatus && state.queueStatus.pending) renderNotices(); }, 15000);
+  // 預定結束的提醒也要隨時間更新分鐘數
+  setInterval(() => { if ((state.queueStatus && state.queueStatus.pending) || state.snap?.room?.plannedEnd) renderNotices(); }, 15000);
 
   const room = new URLSearchParams(location.search).get('room');
   if (state.base && room) {

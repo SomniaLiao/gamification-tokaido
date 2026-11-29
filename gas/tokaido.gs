@@ -460,6 +460,29 @@ function toIso(v) {
   return v instanceof Date && !isNaN(v.getTime()) ? v.toISOString() : null;
 }
 
+/**
+ * 預定結束時刻（D-143）：只輸入時刻（例如 14:30）時，試算表存成 1899 年的那個時刻，
+ * 這裡視為「今天」的那個時刻。完整的日期時間照原樣使用。
+ * getHours 等方法使用腳本的時區（與試算表相同），所以時刻不會偏移
+ */
+function plannedEndIso(v, now) {
+  now = now || new Date();
+  let h = null, m = 0, sec = 0;
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    if (v.getFullYear() >= 2000) return v.toISOString();
+    h = v.getHours(); m = v.getMinutes(); sec = v.getSeconds();
+  } else if (typeof v === 'string') {
+    // 儲存格設成文字時：「14:30」或「14:30:00」
+    const mt = v.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!mt) return null;
+    h = Number(mt[1]); m = Number(mt[2]); sec = Number(mt[3] || 0);
+    if (h > 23 || m > 59 || sec > 59) return null;
+  } else {
+    return null;
+  }
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, sec).toISOString();
+}
+
 // ============================================================
 // 六、setup 與重新建立欄位（規格書第 9 節、第 9.6 節）
 // ============================================================
@@ -1196,7 +1219,7 @@ function statusFromRow(code, info) {
     // 準備中的房間還沒有複製設定，回傳「設定」分頁的現值，讓等待畫面可以先顯示規則
     settings: started ? info.settings : readSettings(false),
     prompts: started ? parseJson(r[c['問句']], {}) : {},
-    plannedEnd: toIso(r[c['預定結束時刻']]),
+    plannedEnd: plannedEndIso(r[c['預定結束時刻']]),
     reflectStart: toIso(r[c['反思開始時間']]),
     reflectMode: reflectMode,
     reflectLocked: !!locked,
