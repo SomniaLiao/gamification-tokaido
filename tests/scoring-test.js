@@ -107,7 +107,7 @@ const CALLS = {
   /** 由紀錄重建後，這一組可以點選的位置（含進入條件） */
   moves(input, data) {
     const { state } = stateOf(input, data);
-    return formatTargets(cond.targetsFor(state, input.team, { expired: Boolean(input.expired) }));
+    return formatTargets(cond.targetsFor(state, input.team, { expired: Boolean(input.expired), offline: Boolean(input.offline) }));
   },
   deck(input, data) {
     const { state } = stateOf(input, data);

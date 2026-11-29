@@ -335,3 +335,8 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 .record-head { margin: 0; }
 /* 作廢的紀錄：刪除線表示已不計分，文字仍可讀 */
 .record-item.is-void .record-head > .tl { text-decoration: line-through; }
+
+/* ---------- 離線模式的總分（P2-7、D-140） ---------- */
+/* 組員要唸給老師聽，所以數字放大置中 */
+.offline-total { margin: 0.9rem 0.75rem 0; padding: 0.9rem; border: 2px solid var(--c-yamabuki); border-radius: 12px; background: var(--c-torinoko); text-align: center; }
+.offline-total-value { margin: 0.4rem 0 0; color: var(--c-tetsukon); font-size: 2.5rem; font-weight: 700; }

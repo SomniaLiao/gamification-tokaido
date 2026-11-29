@@ -77,7 +77,14 @@ const state = {
   takeoverError: null,
   orphans: [],         // 新記錄員：舊裝置送來的未送出紀錄（輪詢附帶）
   orphanHandled: new Set(), // 已選擇補登或捨棄的編號（等伺服器移除前先不顯示）
+  // ---------- 連線異常（P2-7、第 10.5 節） ----------
+  offline: false,      // 離線模式：連續 60 秒所有請求都失敗
+  lastOk: Date.now(),  // 最後一次成功連上伺服器的時間（讀取與寫入都算）
+  recovering: false,   // 剛離開離線模式，等佇列送完時顯示 E-108
+  recovered: false,    // 顯示 E-108 中
 };
+// 連續這麼久所有請求都失敗時進入離線模式（第 10.5 節）
+const OFFLINE_MS = 60000;
 let queue = null;
 // 伺服器已收到、但快照還沒讀回來的紀錄。這段時間仍算進畫面，避免分數短暫退回
 let sent = [];
@@ -171,6 +178,15 @@ function renderNotices() {
   if (IN_APP.test(navigator.userAgent)) list.push(notice(s, ['UI-30', 'UI-33'], 'warn'));
   if (state.custom) list.push(notice(s, ['UI-32'], 'info'));
   for (const m of state.messages) list.push(notice(s, m.ids, m.kind, m.vars));
+  if (state.role === 'recorder' && state.snap?.room?.status === 'playing') {
+    // 離線模式（E-105、E-106）：照常登記，這台裝置計分，恢復後自動補送
+    if (state.offline) list.push(notice(s, ['E-105', 'E-106'], 'warn'));
+    // 黃色橫幅（E-104）：有紀錄超過橫幅門檻還沒送出，建議換手並告訴老師
+    const minutes = state.settings().bannerMinutes ?? 2;
+    const oldest = state.queueStatus?.oldest;
+    if (oldest && Date.now() - oldest >= minutes * 60000) list.push(notice(s, ['E-104'], 'warn', { bannerMinutes: minutes }));
+    if (state.recovered) list.push(notice(s, ['E-108'], 'info'));
+  }
   const status = state.snap?.room?.status;
   if (state.team && status === 'reflecting') list.push(notice(s, ['E-205'], 'info'));
   if (state.team && status === 'closed') list.push(notice(s, ['E-203'], 'info'));
@@ -304,11 +320,14 @@ function playView() {
   const game = gameState();
   const team = state.team;
   const t = game.teams.get(team);
-  const turn = whoseTurn(game.route, boardOf(game));
-  const myTurn = turn === team;
   const recorder = state.role === 'recorder';
-  updateCountdown(myTurn && recorder);
-  const targets = targetsFor(game, team, { expired: state.expired });
+  // 離線模式中看不到別組之後的移動：不檢查輪到誰與別組占用的位置，以桌上為準（D-139）
+  const offline = state.offline && recorder;
+  const turn = offline ? null : whoseTurn(game.route, boardOf(game));
+  const myTurn = offline || turn === team;
+  // V5 的倒數依「輪到你們」開始，離線時無法判斷，所以不倒數
+  updateCountdown(myTurn && recorder && !offline);
+  const targets = targetsFor(game, team, { expired: state.expired, offline });
   const parts = [];
 
   // 出發前：出發順序與排列方式（D-57）
@@ -317,7 +336,8 @@ function playView() {
   }
   const here = game.route.places.get(t.pos.at);
   parts.push(hintBar(s, {
-    myTurn,
+    // 離線時不知道輪到哪一組，提示列留白
+    myTurn: myTurn && !offline,
     turnTeam: turn,
     waitingInn: !myTurn && here.kind === 'inn' && t.pos.at !== 'INN-0' && t.pos.at !== 'INN-4',
     freeGate: myTurn && t.pos.at === 'GATE',
@@ -445,8 +465,77 @@ function playView() {
       }));
     }
   }
+  // 離線模式中抵達江戶：大字顯示總分，請組員口頭告訴老師（第 10.5 節、D-140）
+  if (offline && t.pos.at === 'INN-4') parts.push(offlineTotal(teamScore(game, team, state.data).total));
   parts.push(recorder ? menu(game) : companionMenu());
   return parts;
+}
+
+/** 離線時的總分（E-107、P-205）。完整的結算畫面在 P3-5 */
+function offlineTotal(total) {
+  const box = document.createElement('section');
+  box.className = 'offline-total';
+  box.setAttribute('role', 'status');
+  const note = document.createElement('p');
+  appendBilingual(note, state.strings['E-107']);
+  const big = document.createElement('p');
+  big.className = 'offline-total-value';
+  appendBilingual(big, state.strings['P-205'], 'span', { n: total });
+  box.append(note, big);
+  return box;
+}
+
+// ---------- 連線異常（第 10.5 節、P2-7） ----------
+
+/** 成功連上伺服器（讀取或寫入）：離開離線模式，等佇列送完時顯示 E-108 */
+function markOk() {
+  state.lastOk = Date.now();
+  if (state.offline) {
+    state.offline = false;
+    // 有未送出的紀錄時，送完再顯示 E-108。沒有時不必提示
+    state.recovering = Boolean(queue && queue.pending().length);
+    render();
+  }
+}
+
+/** 連線失敗：連續 60 秒都失敗時進入離線模式。伺服器忙碌（busy）有回應，不算失敗 */
+function markFail(res) {
+  if (!res || !res.retryable || res.code === 'busy') return;
+  if (!state.offline && state.role === 'recorder' && Date.now() - state.lastOk >= OFFLINE_MS) {
+    state.offline = true;
+    state.recovering = false;
+    state.recovered = false;
+    render();
+  }
+}
+
+/** 佇列送完：剛恢復連線時顯示 E-108，幾秒後收起 */
+function queueDrained() {
+  if (!state.recovering) return;
+  state.recovering = false;
+  state.recovered = true;
+  renderNotices();
+  setTimeout(() => { state.recovered = false; renderNotices(); }, 8000);
+}
+
+/** 快照存在這台裝置：離線時重新整理也能顯示（D-141）。只存遊戲中的房間，不含草稿與反思 */
+function saveSnapshot(data) {
+  const key = `tkd.snap.${state.room}`;
+  if (!data || !data.room || data.room.status !== 'playing') {
+    remove('local', key);
+    return;
+  }
+  const { draft, orphans, reflection, ...rest } = data;
+  writeText('local', key, JSON.stringify(rest));
+}
+
+function loadSnapshot(code) {
+  try {
+    const data = JSON.parse(readText('local', `tkd.snap.${code}`) ?? 'null');
+    return data && data.room && Array.isArray(data.records) && Array.isArray(data.teams) ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 function takeoverLimit() {
@@ -1022,10 +1111,18 @@ async function enterRoom(code) {
       render();
       return;
     }
-    // 連線錯誤：輪詢會自動再試
-    say(['E-102'], 'warn', { seconds: POLL_RETRY });
+    // 連線錯誤：輪詢會自動再試。存過快照時先顯示它，直接進入離線模式（D-141）
+    const cached = loadSnapshot(code);
+    if (cached) {
+      state.snap = cached;
+      state.lastOk = 0;
+      state.offline = true;
+    } else {
+      say(['E-102'], 'warn', { seconds: POLL_RETRY });
+    }
   } else {
     state.snap = res.data;
+    saveSnapshot(res.data);
   }
   // 網址只留房間碼，重新整理後不必再輸入（其他教師的網址存在 tkd.api）
   history.replaceState(null, '', `?room=${code}`);
@@ -1127,9 +1224,17 @@ function startQueue() {
     base: state.base,
     room: state.room,
     getToken: () => state.token,
-    onStatus: (st) => { state.queueStatus = st; renderHead(); },
+    onStatus: (st) => {
+      state.queueStatus = st;
+      renderHead();
+      // 黃色橫幅與離線模式的提示隨佇列的狀態更新
+      renderNotices();
+      if (st.state === 'retry') markFail({ retryable: true });
+      if (st.pending === 0) queueDrained();
+    },
     onSent: (rec) => {
       sent.push(rec);
+      markOk();
       poller?.refresh();
     },
     onRejected: (rec, res) => {
@@ -1180,6 +1285,7 @@ function currentKey() {
 
 /** 合併快照：版本相同時只更新草稿與閒置秒數 */
 function receive(data) {
+  markOk();
   // 連線恢復：收起連線錯誤的提示
   if (state.messages.some((m) => m.ids.includes('E-102'))) {
     state.messages = [];
@@ -1198,6 +1304,7 @@ function receive(data) {
   if (data.same) return;
   const before = state.snap;
   state.snap = data;
+  saveSnapshot(data);
   companionPop(before);
   if (currentKey() !== viewKey) render();
   else renderNotices();
@@ -1228,6 +1335,7 @@ function companionPop(before) {
 }
 
 function pollError(res) {
+  markFail(res);
   if (res.code === 'token_invalid') {
     // 身分已失效：交給別的裝置，或房間已關閉。改為同行者（E-301）
     const oldToken = state.token;
@@ -1289,6 +1397,8 @@ async function start() {
   state.base = resolved.url;
   state.custom = resolved.custom;
   api.deviceId(); // 第一次開啟計分頁時產生裝置代碼（第 12.3 節）
+  // 黃色橫幅的門檻（分鐘）要定時檢查：佇列重試的間隔最長 60 秒，只靠狀態更新會晚出現
+  setInterval(() => { if (state.queueStatus && state.queueStatus.pending) renderNotices(); }, 15000);
 
   const room = new URLSearchParams(location.search).get('room');
   if (state.base && room) {

@@ -20,9 +20,14 @@ export function entryCheck(state, team) {
   };
 }
 
-/** 這一組可以點選的位置（路線圖，第 8.3 節） */
+/**
+ * 這一組可以點選的位置（路線圖，第 8.3 節）。
+ * offline：離線模式中看不到別組之後的移動，不檢查別組占用的位置，以桌上為準（D-139）
+ */
 export function targetsFor(state, team, options = {}) {
-  const board = [...state.teams.values()].map((t) => ({ team: t.team, ...t.pos }));
+  const board = [...state.teams.values()]
+    .filter((t) => !options.offline || t.team === team)
+    .map((t) => ({ team: t.team, ...t.pos }));
   return listTargets(state.route, board, team, {
     joined: state.joined,
     coins: state.teams.get(team).coins,

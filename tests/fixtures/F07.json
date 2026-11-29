@@ -1257,6 +1257,91 @@
     "to": "INN-4"
    },
    "expect": "reconciled"
+  },
+  {
+   "label": "離線模式：別組停在 1-04 也可以點選（以桌上為準）",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "samurai"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "offline": true
+   },
+   "expect": [
+    "1-04",
+    "1-05",
+    "1-06",
+    "1-07",
+    "1-08",
+    "1-09",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "同樣的情況不在離線模式：1-04 有人",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "samurai"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": [
+    "×1-04 occupied",
+    "1-05",
+    "1-06",
+    "1-07",
+    "1-08",
+    "1-09",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
   }
  ]
 }
