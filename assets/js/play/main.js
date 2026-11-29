@@ -1373,6 +1373,22 @@ function companionPop(before) {
   setTimeout(() => { state.pop = null; render(); }, 5000);
 }
 
+/**
+ * 身分失效的原因：房間已關閉時所有記錄員的身分都會失效，這時不顯示「交給別的裝置」（E-301），
+ * 只顯示房間已關閉（E-203），也不送出舊紀錄。其他情況才是交接，顯示 E-301 並送出 orphan
+ */
+async function explainTokenInvalid(oldToken) {
+  const res = await api.readState(state.base, state.room, state.team);
+  if (res.ok && res.data && res.data.room && res.data.room.status === 'closed') {
+    state.snap = res.data;
+    render();
+    return;
+  }
+  say(['E-301'], 'warn');
+  render();
+  sendOrphans(oldToken);
+}
+
 function pollError(res) {
   markFail(res);
   if (res.code === 'token_invalid') {
@@ -1386,10 +1402,9 @@ function pollError(res) {
     state.handCode = null;
     state.menuOpen = false;
     state.role = 'companion';
-    say(['E-301'], 'warn');
     poller.setRole('companion');
     render();
-    sendOrphans(oldToken);
+    explainTokenInvalid(oldToken);
   } else if (res.code === 'room_not_found') {
     poller.stop();
     state.room = null;
