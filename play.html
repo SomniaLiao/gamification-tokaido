@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant-TW" data-lang-mode="both">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 計分頁的 CSP：唯一的外部連線是 Apps Script（規格書第 12.1 節） -->
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Tokaido 東海道桌上旅行｜計分</title>
+<link rel="icon" href="assets/img/icons/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="assets/img/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/play.css">
+<script type="module" src="assets/js/play/main.js"></script>
+</head>
+<body data-page="play">
+<div class="app">
+  <header class="play-head" id="play-head"></header>
+  <div class="play-notices" id="play-notices" role="status"></div>
+  <main class="play-main" id="main" tabindex="-1">
+    <!-- 與 UI-15 相同。JSON 讀不到時也要能顯示，所以寫在 HTML 中（規格書第 4.1 節第四點） -->
+    <noscript>
+      <p lang="zh-Hant-TW">本頁需要啟用 JavaScript 才能顯示內容。</p>
+      <p lang="ja">このページを表示するには、JavaScriptを有効にしてください。</p>
+    </noscript>
+  </main>
+</div>
+</body>
+</html>
