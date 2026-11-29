@@ -346,6 +346,14 @@ export function createApi(deps = {}) {
         }
         flush();
       },
+      /** 連線恢復（輪詢成功）時，不等重試的計時，立即補送（P2-7） */
+      retryNow() {
+        if (paused || timer === null) return;
+        env.clearTimeout(timer);
+        timer = null;
+        attempt = 0;
+        flush();
+      },
       /** 頁面開啟時，補送上次沒送完的紀錄 */
       resume() {
         paused = false;

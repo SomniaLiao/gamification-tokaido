@@ -1286,6 +1286,8 @@ function currentKey() {
 /** 合併快照：版本相同時只更新草稿與閒置秒數 */
 function receive(data) {
   markOk();
+  // 讀取成功表示連得上伺服器：佇列正在等重試時立即補送，不必等到下一次（最長 60 秒）
+  if (queue && state.role === 'recorder' && state.queueStatus && state.queueStatus.state === 'retry') queue.retryNow();
   // 連線恢復：收起連線錯誤的提示
   if (state.messages.some((m) => m.ids.includes('E-102'))) {
     state.messages = [];
