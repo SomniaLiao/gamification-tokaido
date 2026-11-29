@@ -1,0 +1,774 @@
+{
+ "id": "F04",
+ "title": "移動：輪到誰、分支圓點、雙點、不能越過旅館、関所、V5",
+ "checks": [
+  {
+   "label": "開始時，出發順序的最後一組先走（D-57）",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 0
+     },
+     {
+      "team": "mizu",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 1
+     },
+     {
+      "team": "hai",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 2
+     }
+    ]
+   },
+   "expect": "hai"
+  },
+  {
+   "label": "開始後才加入的組排在最後，還在京都時由它先走",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 0
+     },
+     {
+      "team": "mizu",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 1
+     },
+     {
+      "team": "hai",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 2
+     },
+     {
+      "team": "murasaki",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 3
+     }
+    ]
+   },
+   "expect": "murasaki"
+  },
+  {
+   "label": "京都剩兩組時，順序中較後的先走",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 0
+     },
+     {
+      "team": "mizu",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 1
+     },
+     {
+      "team": "hai",
+      "at": "1-03",
+      "slot": "main",
+      "arrival": 100
+     }
+    ]
+   },
+   "expect": "mizu"
+  },
+  {
+   "label": "離終點最遠的組行動",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "1-05",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "mizu",
+      "at": "1-03",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "1-04",
+      "slot": "main",
+      "arrival": 102
+     }
+    ]
+   },
+   "expect": "mizu"
+  },
+  {
+   "label": "旅館集合：還沒到旅館的組先走",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "INN-1",
+      "slot": null,
+      "arrival": 110
+     },
+     {
+      "team": "mizu",
+      "at": "1-13",
+      "slot": "main",
+      "arrival": 111
+     },
+     {
+      "team": "hai",
+      "at": "INN-1",
+      "slot": null,
+      "arrival": 112
+     }
+    ]
+   },
+   "expect": "mizu"
+  },
+  {
+   "label": "旅館到齊後，最後抵達的組最先離開",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "INN-1",
+      "slot": null,
+      "arrival": 110
+     },
+     {
+      "team": "mizu",
+      "at": "INN-1",
+      "slot": null,
+      "arrival": 112
+     },
+     {
+      "team": "hai",
+      "at": "INN-1",
+      "slot": null,
+      "arrival": 111
+     }
+    ]
+   },
+   "expect": "mizu"
+  },
+  {
+   "label": "同一個落腳地：分支圓點的組離終點較遠，先走",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "1-05",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "mizu",
+      "at": "1-05",
+      "slot": "branch",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "1-06",
+      "slot": "main",
+      "arrival": 102
+     }
+    ]
+   },
+   "expect": "mizu"
+  },
+  {
+   "label": "由遠到近的順序（京都、分支、主圓點）",
+   "call": "behind",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "1-05",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "mizu",
+      "at": "1-05",
+      "slot": "branch",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 2
+     }
+    ]
+   },
+   "expect": [
+    "hai",
+    "mizu",
+    "ki"
+   ]
+  },
+  {
+   "label": "同在関所：後抵達的先走",
+   "call": "turn",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "board": [
+     {
+      "team": "ki",
+      "at": "GATE",
+      "slot": null,
+      "arrival": 200
+     },
+     {
+      "team": "mizu",
+      "at": "GATE",
+      "slot": null,
+      "arrival": 201
+     },
+     {
+      "team": "hai",
+      "at": "4-10",
+      "slot": "main",
+      "arrival": 202
+     }
+    ]
+   },
+   "expect": "mizu"
+  },
+  {
+   "label": "全部抵達江戶時沒有人行動（進入結算）",
+   "call": "turn",
+   "input": {
+    "board": [
+     {
+      "team": "ki",
+      "at": "INN-4",
+      "slot": null,
+      "arrival": 300
+     },
+     {
+      "team": "mizu",
+      "at": "INN-4",
+      "slot": null,
+      "arrival": 301
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "label": "4 組：主圓點有組的雙點落腳地可以停分支圓點",
+   "call": "targets",
+   "input": {
+    "team": "mizu",
+    "board": [
+     {
+      "team": "mizu",
+      "at": "1-03",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "1-05",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "1-07",
+      "slot": "main",
+      "arrival": 102
+     },
+     {
+      "team": "midori",
+      "at": "1-09",
+      "slot": "main",
+      "arrival": 103
+     }
+    ]
+   },
+   "expect": [
+    "1-04",
+    "1-05:branch",
+    "1-06",
+    "1-07:branch",
+    "1-08",
+    "1-09:branch",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "3 組：分支圓點一律不能停",
+   "call": "targets",
+   "input": {
+    "team": "mizu",
+    "board": [
+     {
+      "team": "mizu",
+      "at": "1-03",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "1-05",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "1-07",
+      "slot": "main",
+      "arrival": 102
+     }
+    ]
+   },
+   "expect": [
+    "1-04",
+    "×1-05 branch-few-teams",
+    "1-06",
+    "×1-07 branch-few-teams",
+    "1-08",
+    "1-09",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "單點的落腳地有組時不能停",
+   "call": "targets",
+   "input": {
+    "team": "mizu",
+    "board": [
+     {
+      "team": "mizu",
+      "at": "1-01",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "1-02",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 2
+     }
+    ]
+   },
+   "expect": [
+    "×1-02 occupied",
+    "1-03",
+    "1-04",
+    "1-05",
+    "1-06",
+    "1-07",
+    "1-08",
+    "1-09",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "4 組：主圓點與分支圓點都有組時不能停",
+   "call": "targets",
+   "input": {
+    "team": "mizu",
+    "board": [
+     {
+      "team": "mizu",
+      "at": "1-03",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "1-05",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "1-05",
+      "slot": "branch",
+      "arrival": 102
+     },
+     {
+      "team": "midori",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 3
+     }
+    ]
+   },
+   "expect": [
+    "1-04",
+    "×1-05 occupied",
+    "1-06",
+    "1-07",
+    "1-08",
+    "1-09",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "不能越過下一間旅館，不能停在原地",
+   "call": "targets",
+   "input": {
+    "team": "mizu",
+    "board": [
+     {
+      "team": "mizu",
+      "at": "1-12",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 0
+     },
+     {
+      "team": "hai",
+      "at": "INN-0",
+      "slot": null,
+      "arrival": 1
+     }
+    ]
+   },
+   "expect": [
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "関所（4-06 之後，通行費 1）：越過時要付 1 枚",
+   "call": "targets",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "team": "mizu",
+    "coins": 2,
+    "board": [
+     {
+      "team": "mizu",
+      "at": "4-04",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 90
+     },
+     {
+      "team": "hai",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 91
+     }
+    ]
+   },
+   "expect": [
+    "4-05",
+    "4-06",
+    "GATE",
+    "4-07 $1",
+    "4-08 $1",
+    "4-09 $1",
+    "4-10 $1",
+    "4-11 $1",
+    "4-12 $1",
+    "INN-4 $1"
+   ]
+  },
+  {
+   "label": "錢幣不足付通行費時，只能停在関所",
+   "call": "targets",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "team": "mizu",
+    "coins": 0,
+    "board": [
+     {
+      "team": "mizu",
+      "at": "4-04",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 90
+     },
+     {
+      "team": "hai",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 91
+     }
+    ]
+   },
+   "expect": [
+    "4-05",
+    "4-06",
+    "GATE",
+    "×4-07 gate-fee",
+    "×4-08 gate-fee",
+    "×4-09 gate-fee",
+    "×4-10 gate-fee",
+    "×4-11 gate-fee",
+    "×4-12 gate-fee",
+    "×INN-4 gate-fee"
+   ]
+  },
+  {
+   "label": "停在関所的組，下一次免費通過",
+   "call": "targets",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "team": "mizu",
+    "coins": 0,
+    "board": [
+     {
+      "team": "mizu",
+      "at": "GATE",
+      "slot": null,
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 90
+     },
+     {
+      "team": "hai",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 91
+     }
+    ]
+   },
+   "expect": [
+    "4-07",
+    "4-08",
+    "4-09",
+    "4-10",
+    "4-11",
+    "4-12",
+    "INN-4"
+   ]
+  },
+  {
+   "label": "V2 關閉時沒有関所",
+   "call": "targets",
+   "input": {
+    "settings": {
+     "v2": false
+    },
+    "team": "mizu",
+    "board": [
+     {
+      "team": "mizu",
+      "at": "4-10",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 90
+     }
+    ]
+   },
+   "expect": [
+    "4-11",
+    "4-12",
+    "INN-4"
+   ]
+  },
+  {
+   "label": "V5 時間到：只留下一個可以停的位置",
+   "call": "targets",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "team": "mizu",
+    "coins": 2,
+    "expired": true,
+    "board": [
+     {
+      "team": "mizu",
+      "at": "4-04",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "4-05",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 90
+     }
+    ]
+   },
+   "expect": [
+    "×4-05 occupied",
+    "4-06",
+    "×GATE time-up",
+    "×4-07 time-up",
+    "×4-08 time-up",
+    "×4-09 time-up",
+    "×4-10 time-up",
+    "×4-11 time-up",
+    "×4-12 time-up",
+    "×INN-4 time-up"
+   ]
+  },
+  {
+   "label": "V5 時間到：下一個可以停的位置之前有関所時，就是関所",
+   "call": "targets",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "team": "mizu",
+    "coins": 2,
+    "expired": true,
+    "board": [
+     {
+      "team": "mizu",
+      "at": "4-05",
+      "slot": "main",
+      "arrival": 100
+     },
+     {
+      "team": "ki",
+      "at": "4-06",
+      "slot": "main",
+      "arrival": 101
+     },
+     {
+      "team": "hai",
+      "at": "INN-3",
+      "slot": null,
+      "arrival": 90
+     }
+    ]
+   },
+   "expect": [
+    "×4-06 branch-few-teams",
+    "GATE",
+    "×4-07 time-up",
+    "×4-08 time-up",
+    "×4-09 time-up",
+    "×4-10 time-up",
+    "×4-11 time-up",
+    "×4-12 time-up",
+    "×INN-4 time-up"
+   ]
+  },
+  {
+   "label": "兩個位置之間的落腳地數：1-01 到 1-06",
+   "call": "between",
+   "input": {
+    "from": "1-01",
+    "to": "1-06"
+   },
+   "expect": 4
+  },
+  {
+   "label": "兩個位置之間的落腳地數：京都到 1-05",
+   "call": "between",
+   "input": {
+    "from": "INN-0",
+    "to": "1-05"
+   },
+   "expect": 4
+  },
+  {
+   "label": "兩個位置之間的落腳地數：関所不算（4-04 到 4-08）",
+   "call": "between",
+   "input": {
+    "settings": {
+     "v2": true,
+     "gateAfter": "4-06",
+     "gateFee": 1
+    },
+    "from": "4-04",
+    "to": "4-08"
+   },
+   "expect": 3
+  }
+ ]
+}

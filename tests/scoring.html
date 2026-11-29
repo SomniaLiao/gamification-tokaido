@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>計分測試</title>
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="scoring.css">
+<script type="module" src="scoring-test.js"></script>
+</head>
+<body>
+<main class="scoring">
+  <!-- 測試頁只用中文，不從任何頁面連結（規格書第 13.2 節） -->
+  <h1>計分測試</h1>
+  <p>以 tests/fixtures/ 的虛構紀錄與手算的正確答案，檢查 assets/js/game/ 的計算。</p>
+  <p id="summary" role="status">執行中</p>
+  <table>
+    <thead><tr><th>案例</th><th>項目</th><th>預期</th><th>結果</th><th>通過</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+</main>
+</body>
+</html>

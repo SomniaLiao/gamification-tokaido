@@ -1,0 +1,12 @@
+/* 計分測試頁：表格為主，只用中文 */
+.scoring { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.scoring h1 { color: var(--c-tetsukon); }
+.scoring table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: 0.875rem; }
+.scoring th,
+.scoring td { padding: 0.35rem 0.5rem; border: 1px solid var(--c-rikyu); text-align: left; vertical-align: top; word-break: break-word; }
+.scoring th { background: var(--c-neri); }
+.scoring td:nth-child(3),
+.scoring td:nth-child(4) { font-family: var(--font-code); font-size: 0.8125rem; }
+#summary { font-weight: 700; }
+.pass { color: var(--c-chitose); font-weight: 700; }
+.fail { color: var(--c-kokihi); font-weight: 700; }
