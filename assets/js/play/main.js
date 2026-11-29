@@ -1,12 +1,19 @@
 // 計分頁 play.html 的進入點（規格書第 4.3、10 節）。
-// P2-2 先完成加入流程：房間碼 → 選組別 → 記錄員或同行者 → 等待開始或出發順序。
-// 路線圖與登記在 P2-4 以後加入。
+// 加入流程（P2-2）：房間碼 → 選組別 → 記錄員或同行者 → 等待開始或出發順序。
+// 遊戲中（P2-4）：路線圖、行動卡、登記。修正與對帳在 P2-5，草稿同步與交接在 P2-6
 
 import { createApi, RETRY_SECONDS } from '../api.js';
 import { appendBilingual, createLangButton, initLangMode, setPageTitle } from '../i18n.js';
 import { isValidId } from '../paths.js';
 import { readText, writeText, remove } from '../storage.js';
 import { notice, orderView, roleNote, roomForm, teamLabel, teamPicker, waitingView } from './join.js';
+import { buildState, boardOf } from '../game/state.js';
+import { whoseTurn } from '../game/route.js';
+import { targetsFor } from '../game/conditions.js';
+import { teamScore } from '../game/score.js';
+import { hintBar, routeMap, statsRow } from './map.js';
+import { actionCard, newDraft } from './action-card.js';
+import { saveJourney } from './journey.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
 const LOAD_ERROR = {
@@ -36,7 +43,20 @@ const state = {
   roomInput: '',       // 輸入框中的房間碼，顯示錯誤後保留，不必重打
   messages: [],        // 暫時的提示：{ ids, kind }
   joining: false,
+  // ---------- 遊戲中（P2-4） ----------
+  data: null,          // route、souvenirs、meals、learn、locations（落腳地圖鑑）
+  selected: null,      // 路線圖上點選的位置
+  draft: null,         // 行動卡填寫中的內容（重新繪製時保留）
+  full: false,         // 看全程
+  reason: null,        // 不能點的原因（P-230 至 P-241）
+  pop: null,           // 得分動畫（暫時版）
+  queueStatus: null,   // 寫入佇列的狀態（頁首的 E-101 至 E-103）
+  countdown: null,     // V5：剩下的秒數，null 表示沒有倒數
+  expired: false,      // V5：時間到
+  wasMyTurn: false,
 };
+let queue = null;
+let countdownTimer = null;
 let poller = null;
 let langButton = null;  // 〔文〕按鈕只建立一次，避免重複加上事件監聽
 let viewKey = '';       // 畫面上用到的資料，沒有改變時不重畫（避免搶走焦點）
@@ -93,8 +113,25 @@ function renderHead() {
     line.className = 'tl';
     appendBilingual(line, s['P-203'], 'span', { room: state.room });
     room.append(line);
+    const game = playing() ? gameState() : null;
+    if (game) {
+      const t = game.teams.get(state.team);
+      const here = game.route.places.get(t.pos.at);
+      const seg = here.kind === 'inn' ? Math.min(4, here.seg + 1) : here.seg;
+      row2.append(statsRow(s, { coins: t.coins, score: teamScore(game, state.team, state.data).total, seg }));
+    }
     row2.append(room);
     rows.push(row2);
+    // 寫入的狀態：傳送中、重試、伺服器忙碌（E-101 至 E-103，第 10.5 節）
+    const q = state.queueStatus;
+    if (q && q.state !== 'idle') {
+      const st = document.createElement('p');
+      st.className = 'play-sending';
+      st.setAttribute('role', 'status');
+      const id = q.state === 'sending' ? 'E-101' : q.state === 'busy' ? 'E-103' : 'E-102';
+      appendBilingual(st, s[id], 'span', { seconds: q.seconds });
+      rows.push(st);
+    }
   }
   head.replaceChildren(...rows);
 }
@@ -161,10 +198,171 @@ function render() {
   const room = state.snap.room;
   if (room.status === 'ready') {
     parts.push(waitingView(s, { teams: state.snap.teams, myTeam: state.team }));
-  } else if (room.status === 'playing') {
-    parts.push(orderView(s, { order: room.order, myTeam: state.team, lateJoin: state.lateJoin }));
+    main.replaceChildren(...parts);
+    return;
   }
-  main.replaceChildren(...parts);
+  if (room.status !== 'playing') {
+    main.replaceChildren(...parts);
+    return;
+  }
+  main.replaceChildren(...playView());
+}
+
+// ---------- 遊戲中（第 10.6 節） ----------
+
+function playing() {
+  return Boolean(state.team && state.data && state.snap && state.snap.room && state.snap.room.status === 'playing');
+}
+
+/** 快照的紀錄 ＋ 本機還沒送出的紀錄。還沒送出的也先算進畫面（登記後立即顯示得分） */
+function allRecords(extra) {
+  const records = state.snap.records.slice();
+  const known = new Set(records.map((r) => r.id));
+  let seq = records.reduce((m, r) => Math.max(m, r.seq), 0);
+  const pending = queue ? queue.pending().map((x) => x.rec) : [];
+  for (const rec of [...pending, ...(extra ? [extra] : [])]) {
+    if (known.has(rec.id)) continue;
+    seq += 1;
+    records.push({ ...rec, team: state.team, seq, void: false, target: rec.target ?? null });
+  }
+  return records;
+}
+
+function gameState(extra) {
+  return buildState({ room: state.snap.room, teams: state.snap.teams, records: allRecords(extra) }, state.data);
+}
+
+function playView() {
+  const s = state.strings;
+  const game = gameState();
+  const team = state.team;
+  const t = game.teams.get(team);
+  const turn = whoseTurn(game.route, boardOf(game));
+  const myTurn = turn === team;
+  const recorder = state.role === 'recorder';
+  updateCountdown(myTurn && recorder);
+  const targets = targetsFor(game, team, { expired: state.expired });
+  const parts = [];
+
+  // 出發前：出發順序與排列方式（D-57）
+  if (t.pos.at === 'INN-0' && !t.history.length) {
+    parts.push(orderView(s, { order: game.order, myTeam: team, lateJoin: state.lateJoin }));
+  }
+  const here = game.route.places.get(t.pos.at);
+  parts.push(hintBar(s, {
+    myTurn,
+    turnTeam: turn,
+    waitingInn: !myTurn && here.kind === 'inn' && t.pos.at !== 'INN-0' && t.pos.at !== 'INN-4',
+    freeGate: myTurn && t.pos.at === 'GATE',
+    countdown: myTurn && recorder && state.settings().v5 ? state.countdown : null,
+  }));
+  if (state.expired && myTurn) parts.push(notice(s, ['P-212'], 'warn'));
+
+  // V5 時間到時，已開啟的行動卡若不是剩下的位置就關閉（第 8.7 節 V5 第三點）
+  if (state.selected && !targets.some((x) => x.at === state.selected && x.ok)) {
+    state.selected = null;
+    state.draft = null;
+  }
+  parts.push(routeMap(s, state.data, game, team, {
+    full: state.full,
+    selected: state.selected,
+    reason: state.reason,
+    targets,
+    onSelect: (at) => {
+      if (!recorder) return; // 同行者只看（草稿同步在 P2-6）
+      state.reason = null;
+      if (state.selected !== at) {
+        state.selected = at;
+        state.draft = newDraft(at, render);
+      }
+      stopCountdown(); // 在時間內點選位置即停止倒數（第 8.7 節 V5 第二點）
+      render();
+    },
+    onReason: (id) => { state.reason = id; render(); },
+    onToggle: () => { state.full = !state.full; render(); },
+  }));
+
+  if (state.pop) parts.push(scorePop(state.pop));
+  if (recorder && state.selected && state.draft) {
+    const target = targets.find((x) => x.at === state.selected);
+    parts.push(actionCard(s, state.data, game, team, { target, draft: state.draft, myTurn, onRegister: register }));
+  }
+  return parts;
+}
+
+/** 得分動畫（暫時版，正式的動畫與音效在 P3-3） */
+function scorePop(pop) {
+  const s = state.strings;
+  const box = document.createElement('div');
+  box.className = 'score-pop';
+  box.setAttribute('role', 'status');
+  const value = document.createElement('span');
+  value.className = 'score-pop-value';
+  appendBilingual(value, s['P-308'], 'span', { n: pop.points });
+  box.append(value);
+  if (pop.coins) {
+    const c = document.createElement('span');
+    appendBilingual(c, pop.coins > 0 ? s['P-309'] : { zh: `🪙 ${pop.coins}`, ja: `🪙 ${pop.coins}` }, 'span', { n: pop.coins });
+    box.append(c);
+  }
+  if (pop.panoFirst) {
+    const f = document.createElement('span');
+    appendBilingual(f, s['P-361']);
+    box.append(f);
+  }
+  return box;
+}
+
+/** 登記：組成紀錄，放入佇列送出（第 9.2.3 節、第 10.6.4 節） */
+function register(record) {
+  const rec = { id: api.randomId(), kind: 'move', target: null, at: record.at, body: record.body };
+  const before = gameState();
+  const after = gameState(rec);
+  const b = before.teams.get(state.team);
+  const a = after.teams.get(state.team);
+  const effect = after.effects.find((e) => e.id === rec.id);
+  state.pop = {
+    points: teamScore(after, state.team, state.data).total - teamScore(before, state.team, state.data).total,
+    coins: a.coins - b.coins,
+    panoFirst: Boolean(effect && effect.pano && effect.pano.first),
+  };
+  setTimeout(() => { state.pop = null; render(); }, 5000);
+  state.selected = null;
+  state.draft = null;
+  state.reason = null;
+  state.expired = false;
+  queue.add(rec);
+  saveJourney(state.room, state.team, after, teamScore(after, state.team, state.data).total);
+  render();
+}
+
+// ---------- V5 倒數（第 8.7 節） ----------
+
+/** 偵測到「輪到你們」的那一刻開始倒數。重新整理頁面會讓倒數重來（第 8.7 節 V5 第五點） */
+function updateCountdown(myTurn) {
+  const v5 = state.settings().v5;
+  if (myTurn && !state.wasMyTurn && v5) {
+    state.countdown = state.settings().countdown;
+    state.expired = false;
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(() => {
+      if (state.countdown === null) return;
+      state.countdown -= 1;
+      if (state.countdown <= 0) {
+        state.countdown = null;
+        state.expired = true;
+        clearInterval(countdownTimer);
+      }
+      render();
+    }, 1000);
+  }
+  if (!myTurn) stopCountdown();
+  state.wasMyTurn = myTurn;
+}
+
+function stopCountdown() {
+  clearInterval(countdownTimer);
+  state.countdown = null;
 }
 
 // ---------- 流程 ----------
@@ -206,6 +404,9 @@ async function enterRoom(code) {
   }
 }
 const POLL_RETRY = 5;
+
+/** 房間的設定（遊戲中為開始時複製的值） */
+state.settings = () => state.snap?.room?.settings ?? {};
 
 /**
  * 選組別。已有本組的身分字串時直接成為記錄員（重新整理後）。
@@ -251,6 +452,7 @@ async function chooseTeam(team, attempt = 0) {
     state.role = 'companion';
   }
   startPolling();
+  startQueue();
   render();
 }
 
@@ -268,6 +470,30 @@ function changeTeam() {
 function setPersist(persist) {
   if (!state.token) return;
   if (!api.saveToken(state.room, state.token, persist)) say(['E-305'], 'warn');
+}
+
+// ---------- 寫入佇列 ----------
+
+// 伺服器拒絕的原因 → 畫面的文字（E 編號）
+const REJECT_IDS = { bad_request: 'E-401', wrong_team: 'E-402', too_long: 'E-403', reconciled: 'E-404', closed: 'E-203' };
+
+function startQueue() {
+  if (queue || state.role !== 'recorder') return;
+  queue = api.createQueue({
+    base: state.base,
+    room: state.room,
+    getToken: () => state.token,
+    onStatus: (st) => { state.queueStatus = st; renderHead(); },
+    onSent: () => poller?.refresh(),
+    onRejected: (rec, res) => {
+      const id = REJECT_IDS[res.code] ?? (res.code === 'not_playing' ? (state.snap?.room?.status === 'ready' ? 'E-204' : 'E-205') : 'E-901');
+      say([id], 'warn', res.extra ?? {});
+      render();
+    },
+    onTokenInvalid: () => pollError({ code: 'token_invalid' }),
+    onStorageError: () => say(['E-305'], 'warn'),
+  });
+  queue.resume();
 }
 
 // ---------- 輪詢 ----------
@@ -291,6 +517,8 @@ function startPolling() {
 function currentKey() {
   const snap = state.snap;
   if (!snap || !snap.room) return '';
+  // 遊戲中：紀錄有變（版本號）或未送出的紀錄有變時重畫
+  if (snap.room.status === 'playing' && state.team) return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}`;
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
   return [snap.room.status, snap.room.order.join(','), teams].join('|');
 }
@@ -350,6 +578,24 @@ async function start() {
   }
   setPageTitle(state.strings['UI-03']);
   langButton = createLangButton(state.strings['UI-08']);
+  try {
+    // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供名稱、要做的事、會話句
+    const [route, souvenirs, meals, learn, guide] = await Promise.all(
+      ['route', 'souvenirs', 'meals', 'learn', 'guide'].map((n) => loadJson(`content/${n}.json`)));
+    const locations = [];
+    const walk = (o) => {
+      if (Array.isArray(o)) o.forEach(walk);
+      else if (o && typeof o === 'object') {
+        if (o.type === 'location') locations.push(o);
+        else Object.values(o).forEach(walk);
+      }
+    };
+    walk(guide);
+    state.data = { route, souvenirs, meals, learn, locations };
+  } catch {
+    showLoadError();
+    return;
+  }
   const resolved = await api.resolveApiUrl();
   state.base = resolved.url;
   state.custom = resolved.custom;

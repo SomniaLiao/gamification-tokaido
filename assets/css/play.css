@@ -266,3 +266,22 @@ html[data-lang-mode="both"] .team-pick-name .t-ja { font-size: 0.8125rem; font-w
 html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weight: 400; }
 .order-pos { min-width: 4.5em; color: var(--c-kurotsurubami); font-size: 0.875rem; }
 .order-mine { margin-top: 0.9rem; font-weight: 700; color: var(--c-tetsukon); }
+
+/* ---------- 遊戲中（第 10.6 節，P2-4） ---------- */
+/* 頁首第二列：錢幣、分數、段在左，房間碼在右 */
+.play-head .play-stats { flex: 1 1 auto; }
+.play-sending { margin: 0.15rem 0 0; color: var(--c-kurotsurubami); font-size: 0.8125rem; }
+.hint-sub { display: block; font-size: 0.875rem; font-weight: 400; }
+.hint-bar.is-turn .hint-sub { color: var(--c-kinari); }
+
+/* 行動卡的補充 */
+.card-note { margin-top: 0.4rem; font-size: 0.9375rem; }
+.badge-last { display: inline-block; padding: 0 0.5em; border: 2px solid var(--c-kokihi); border-radius: 4px; color: var(--c-kokihi); }
+.card-pick { margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px dashed var(--c-rikyu); border-radius: 8px; }
+.chosen-list { display: grid; gap: 0.35rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.chosen-list li,
+.chosen-one { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.btn-small { min-height: 44px; padding: 0.2rem 0.7rem; font-size: 0.875rem; }
+.card-body > .gain { margin-top: 0.5rem; }
+.choices-meal .choice { flex: 1 1 9rem; }
+.choices-meal .choice > span { width: 100%; }
