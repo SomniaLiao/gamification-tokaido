@@ -1732,7 +1732,9 @@ function actionClaim(req) {
       count += 1;
       cell('交接碼錯誤次數').setValue(count);
       invalidateRoom(code);
-      throw new ApiError(count >= CLAIM_LIMIT ? 'locked' : 'code_wrong');
+      // 剩餘次數供 E-302「還可以再試 {left} 次」使用（D-126）
+      if (count >= CLAIM_LIMIT) throw new ApiError('locked');
+      throw new ApiError('code_wrong', { left: CLAIM_LIMIT - count });
     }
     cell('交接碼錯誤次數').setValue(0);
     const token = addRecorder(code, team);
