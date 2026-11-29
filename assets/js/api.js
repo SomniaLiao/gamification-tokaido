@@ -32,6 +32,7 @@ export function createApi(deps = {}) {
     clearTimeout: deps.clearTimeout ?? ((id) => globalThis.clearTimeout(id)),
     now: deps.now ?? (() => Date.now()),
     document: deps.document ?? globalThis.document,
+    window: deps.window ?? (typeof window === 'undefined' ? undefined : window),
     crypto: deps.crypto ?? globalThis.crypto,
     location: deps.location ?? globalThis.location,
   };
@@ -197,15 +198,21 @@ export function createApi(deps = {}) {
       const result = await request(options.base, body, method);
       inFlight = false;
       if (!running) return;
-      if (result.ok) {
-        lastSuccess = env.now();
-        if (result.data && result.data.rev !== undefined) currentRev = result.data.rev;
-        if (result.data && !result.data.same) lastFull = env.now();
-        options.onData?.(result.data);
-      } else {
-        options.onError?.(result);
+      try {
+        if (result.ok) {
+          lastSuccess = env.now();
+          if (result.data && result.data.rev !== undefined) currentRev = result.data.rev;
+          if (result.data && !result.data.same) lastFull = env.now();
+          options.onData?.(result.data);
+        } else {
+          options.onError?.(result);
+        }
+      } catch (err) {
+        // 處理回應時出錯：記在主控台，輪詢照常繼續（不讓一次錯誤停掉之後的讀取）
+        console.error(err);
+      } finally {
+        schedule();
       }
-      schedule();
     }
 
     // 以「開始到開始」計算間隔：請求花了 1 秒，下一次就在 2 秒後（記錄員 3 秒）
@@ -236,12 +243,23 @@ export function createApi(deps = {}) {
       if (!env.document.hidden) restart(); // 回到前景時立即讀一次
     }
 
+    /**
+     * 從上一頁快取恢復（pageshow）、網路恢復（online）、回到這個視窗（focus）：
+     * 計時器可能曾被瀏覽器凍結，超過一個間隔沒有讀取時立即讀一次
+     */
+    function onWake() {
+      if (!running || inFlight || env.document?.hidden) return;
+      if (env.now() - lastStart > interval()) restart();
+    }
+    const WAKE_EVENTS = ['pageshow', 'online', 'focus'];
+
     return {
       start() {
         if (running) return;
         running = true;
         lastSuccess = env.now();
         env.document?.addEventListener?.('visibilitychange', onVisibility);
+        for (const t of WAKE_EVENTS) env.window?.addEventListener?.(t, onWake);
         watchdog = env.setTimeout(checkStall, interval());
         tick();
       },
@@ -252,6 +270,7 @@ export function createApi(deps = {}) {
         timer = null;
         watchdog = null;
         env.document?.removeEventListener?.('visibilitychange', onVisibility);
+        for (const t of WAKE_EVENTS) env.window?.removeEventListener?.(t, onWake);
       },
       /** 角色改變時（例如同行者接手成為記錄員）換成新的間隔，並立即讀一次 */
       setRole(next) {

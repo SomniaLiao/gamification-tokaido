@@ -83,6 +83,7 @@ const state = {
   recovering: false,   // 剛離開離線模式，等佇列送完時顯示 E-108
   recovered: false,    // 顯示 E-108 中
   sendFailed: false,   // 這個頁面送出紀錄失敗過（重試或伺服器忙碌），佇列送完時重設
+  snapSig: '',         // 快照內容的雜湊（D-144），判斷內容是否改變
   clockOffset: 0,      // 伺服器時間 − 這台裝置的時間（毫秒），預定結束的提醒以伺服器時間計算
 };
 // 連續這麼久所有請求都失敗時進入離線模式（第 10.5 節）
@@ -224,9 +225,51 @@ function say(ids, kind = 'warn', vars) {
 
 // ---------- 畫面 ----------
 
+/**
+ * 重畫畫面。重畫前記下焦點所在的欄位、游標位置與捲動位置，重畫後恢復，
+ * 輪詢更新畫面時不打斷正在輸入的欄位（D-144）。選單、小整理等打開的狀態存在 state 中，重畫後照樣打開
+ */
 function render() {
-  // 輪詢重畫時，輸入交接碼的欄位保持焦點，不打斷輸入
-  const refocus = document.activeElement && document.activeElement.id === 'claim-code';
+  const keep = captureFocus();
+  const y = window.scrollY;
+  renderView();
+  restoreFocus(keep);
+  if (window.scrollY !== y) window.scrollTo(0, y);
+}
+
+/** 焦點所在的欄位：以 id 找回，沒有 id 時以 name 與 value（選項鈕）找回 */
+function captureFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body || !el.matches('input, textarea, select, button, a')) return null;
+  const text = el.matches('input[type="text"], input:not([type]), textarea');
+  return {
+    id: el.id || null,
+    name: el.getAttribute('name'),
+    value: el.value ?? null,
+    tag: el.tagName,
+    label: el.matches('button, a') ? el.textContent : null,
+    start: text ? el.selectionStart : null,
+    end: text ? el.selectionEnd : null,
+  };
+}
+
+function restoreFocus(keep) {
+  if (!keep) return;
+  let el = keep.id ? document.getElementById(keep.id) : null;
+  if (!el && keep.name) {
+    el = [...document.querySelectorAll(`${keep.tag}[name]`)].find((x) => x.getAttribute('name') === keep.name && x.value === keep.value) ?? null;
+  }
+  if (!el && keep.label !== null) {
+    // 按鈕以文字找回，同名的按鈕有好幾個時不猜
+    const same = [...document.querySelectorAll(keep.tag)].filter((x) => x.textContent === keep.label);
+    el = same.length === 1 ? same[0] : null;
+  }
+  if (!el || el === document.activeElement) return;
+  el.focus({ preventScroll: true });
+  if (keep.start !== null && typeof el.setSelectionRange === 'function') el.setSelectionRange(keep.start, keep.end);
+}
+
+function renderView() {
   viewKey = currentKey();
   renderHead();
   renderNotices();
@@ -276,13 +319,6 @@ function render() {
   }
   main.replaceChildren(...playView());
   syncDraft();
-  if (refocus) {
-    const input = document.getElementById('claim-code');
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
-  }
 }
 
 /** 記錄員：行動卡的內容有變時送出草稿。關閉行動卡時送 null，同行者的行動卡也跟著關閉 */
@@ -1144,6 +1180,7 @@ async function enterRoom(code) {
     const cached = loadSnapshot(code);
     if (cached) {
       state.snap = cached;
+      state.snapSig = contentSig(cached);
       state.lastOk = 0;
       state.offline = true;
     } else {
@@ -1151,6 +1188,7 @@ async function enterRoom(code) {
     }
   } else {
     state.snap = res.data;
+    state.snapSig = contentSig(res.data);
     syncClock(res.data);
     saveSnapshot(res.data);
   }
@@ -1313,10 +1351,28 @@ function currentKey() {
     const over = state.role === 'recorder' ? '' : String(takeoverOpen());
     // 記錄員另看還沒處理的舊紀錄
     const orphanKey = state.role === 'recorder' ? state.orphans.map((o) => o && o.id).filter((id) => !state.orphanHandled.has(id)).join(',') : '';
-    return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}|${over}|${orphanKey}`;
+    // 以資料內容（雜湊）判斷，不以版本號判斷：版本號沒有更新時，內容改變也會重畫（D-144）
+    return `${snap.room.status}|${state.snapSig}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}|${over}|${orphanKey}`;
   }
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
-  return [snap.room.status, snap.room.order.join(','), teams].join('|');
+  return [snap.room.status, snap.room.order.join(','), teams, state.snapSig].join('|');
+}
+
+/**
+ * 快照內容的雜湊：房間、各組、紀錄。各組的閒置秒數每次讀取都不同，不列入（另由 same 的回應更新）。
+ * 用來判斷內容是否改變（D-144）
+ */
+function contentSig(data) {
+  if (!data || !data.room) return '';
+  const teams = (data.teams ?? []).map(({ recorderIdle, ...rest }) => rest);
+  const text = JSON.stringify([data.room, teams, data.records ?? []]);
+  // FNV-1a：簡單的字串雜湊，只用來比對是否相同
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${text.length}:${h.toString(16)}`;
 }
 
 /** 合併快照：版本相同時只更新草稿與閒置秒數 */
@@ -1342,6 +1398,7 @@ function receive(data) {
   if (data.same) return;
   const before = state.snap;
   state.snap = data;
+  state.snapSig = contentSig(data);
   syncClock(data);
   saveSnapshot(data);
   companionPop(before);
@@ -1381,6 +1438,7 @@ async function explainTokenInvalid(oldToken) {
   const res = await api.readState(state.base, state.room, state.team);
   if (res.ok && res.data && res.data.room && res.data.room.status === 'closed') {
     state.snap = res.data;
+    state.snapSig = contentSig(res.data);
     render();
     return;
   }
