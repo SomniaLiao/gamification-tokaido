@@ -1,0 +1,1491 @@
+{
+ "id": "F05",
+ "title": "進入條件：錢幣 0、付通行費後、集滿的風景區、牌疊用完、膳食份數",
+ "checks": [
+  {
+   "label": "錢幣：起始 5，買 2＋2，捐 1 → 0",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "at"
+    ]
+   },
+   "expect": {
+    "coins": 0,
+    "at": "1-02"
+   }
+  },
+  {
+   "label": "錢幣 0：村莊與神社不能進，其他可以",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": [
+    "1-03",
+    "1-04",
+    "1-05",
+    "1-06",
+    "1-07",
+    "×1-08 no-coins",
+    "×1-09 no-coins",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "付通行費後的錢幣判斷進入條件（持有 1 枚，通行費 1）",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     }
+    ],
+    "settings": {
+     "gateAfter": "1-06"
+    },
+    "team": "mizu"
+   },
+   "expect": [
+    "1-02",
+    "1-03",
+    "1-04",
+    "1-05",
+    "1-06",
+    "GATE",
+    "1-07 $1",
+    "×1-08 no-coins",
+    "×1-09 no-coins",
+    "1-10 $1",
+    "1-11 $1",
+    "1-12 $1",
+    "1-13 $1",
+    "INN-1 $1"
+   ]
+  },
+  {
+   "label": "稻田 3 張：得分 1＋2＋3＝6",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-10",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "pano",
+     "panoPoints"
+    ]
+   },
+   "expect": {
+    "pano": {
+     "rice": 3,
+     "mountain": 0,
+     "sea": 0
+    },
+    "panoPoints": 6
+   }
+  },
+  {
+   "label": "稻田第一個集滿的組",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-10",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "fields": [
+     "panoFirst"
+    ]
+   },
+   "expect": {
+    "panoFirst": {
+     "rice": "mizu",
+     "mountain": null,
+     "sea": null
+    }
+   }
+  },
+  {
+   "label": "集滿的風景區不能進（2-04 稻田）",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-10",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": [
+    "2-01",
+    "2-02",
+    "2-03",
+    "×2-04 pano-full",
+    "2-05",
+    "2-06",
+    "2-07",
+    "2-08",
+    "2-09",
+    "2-10",
+    "2-11",
+    "2-12",
+    "INN-2"
+   ]
+  },
+  {
+   "label": "溫泉登記 11 張：剩 1 張",
+   "call": "deck",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "kind": "hotspring"
+   },
+   "expect": {
+    "left": 1,
+    "exhausted": false
+   }
+  },
+  {
+   "label": "溫泉登記 12 張：用完",
+   "call": "deck",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "kind": "hotspring"
+   },
+   "expect": {
+    "left": 0,
+    "exhausted": true
+   }
+  },
+  {
+   "label": "「沒有拿到卡」不計入張數",
+   "call": "deck",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "3-06",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-05",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-13",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "2-08",
+      "body": {
+       "act": {
+        "value": 2
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "4-01",
+      "body": {
+       "act": {
+        "none": true
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "kind": "hotspring"
+   },
+   "expect": {
+    "left": 1,
+    "exhausted": false
+   }
+  },
+  {
+   "label": "特產卡售出 22 張：村莊只列出剩下的 2 張",
+   "call": "village",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V01",
+         "V02",
+         "V03"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V04",
+         "V05",
+         "V06"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V07",
+         "V08",
+         "V09"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-08",
+      "body": {
+       "act": {
+        "buy": [
+         "V10",
+         "V11",
+         "V12"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-08",
+      "body": {
+       "act": {
+        "buy": [
+         "V13",
+         "V14",
+         "V15"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-08",
+      "body": {
+       "act": {
+        "buy": [
+         "V16",
+         "V17",
+         "V18"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-11",
+      "body": {
+       "act": {
+        "buy": [
+         "V19",
+         "V20",
+         "V21"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "4-12",
+      "body": {
+       "act": {
+        "buy": [
+         "V22"
+        ]
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "team": "ki",
+    "at": "4-04",
+    "fields": [
+     "cards",
+     "maxBuy",
+     "left"
+    ]
+   },
+   "expect": {
+    "cards": 2,
+    "maxBuy": 3,
+    "left": 2
+   }
+  },
+  {
+   "label": "特產卡用完：職人不能翻",
+   "call": "encounter",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V01",
+         "V02",
+         "V03"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V04",
+         "V05",
+         "V06"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V07",
+         "V08",
+         "V09"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "1-08",
+      "body": {
+       "act": {
+        "buy": [
+         "V10",
+         "V11",
+         "V12"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-08",
+      "body": {
+       "act": {
+        "buy": [
+         "V13",
+         "V14",
+         "V15"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "1-08",
+      "body": {
+       "act": {
+        "buy": [
+         "V16",
+         "V17",
+         "V18"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "2-11",
+      "body": {
+       "act": {
+        "buy": [
+         "V19",
+         "V20",
+         "V21"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "supplement",
+      "at": "4-12",
+      "body": {
+       "act": {
+        "buy": [
+         "V22"
+        ]
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "4-04",
+      "body": {
+       "act": {
+        "buy": [
+         "V23",
+         "V24"
+        ]
+       },
+       "newVisit": true
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "exhausted": false,
+    "annaibito": [
+     "rice",
+     "mountain",
+     "sea"
+    ],
+    "shokunin": false
+   }
+  },
+  {
+   "label": "V1：翻開 3 張，已登記 2 份 → 剩 1 份（最後一份）。M01 已被吃完",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "hai",
+    "inn": "INN-1"
+   },
+   "expect": {
+    "remaining": 1,
+    "last": true,
+    "done": false,
+    "festival": false,
+    "ok": [
+     "M02",
+     "M03",
+     "M04",
+     "M05",
+     "M06",
+     "M07",
+     "M08",
+     "M09",
+     "M10",
+     "M11",
+     "M12",
+     "M13",
+     "M14"
+    ]
+   }
+  },
+  {
+   "label": "V1 關：翻開 4 張 → 剩 2 份",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v1": false
+    },
+    "team": "hai",
+    "inn": "INN-1",
+    "fields": [
+     "remaining",
+     "last"
+    ]
+   },
+   "expect": {
+    "remaining": 2,
+    "last": false
+   }
+  },
+  {
+   "label": "「這次不用膳」不占份數",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "hai",
+    "inn": "INN-1",
+    "fields": [
+     "remaining"
+    ]
+   },
+   "expect": {
+    "remaining": 2
+   }
+  },
+  {
+   "label": "這次已經用膳：不能再選",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "fields": [
+     "done",
+     "ok"
+    ]
+   },
+   "expect": {
+    "done": true,
+    "ok": []
+   }
+  },
+  {
+   "label": "本組吃過的膳食不能再選",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M01"
+       }
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-2",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-2",
+    "reasonOf": "M01",
+    "fields": [
+     "reason"
+    ]
+   },
+   "expect": {
+    "reason": "eaten-before"
+   }
+  },
+  {
+   "label": "錢幣 1 枚：只列出 1 枚的膳食",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "fields": [
+     "ok"
+    ]
+   },
+   "expect": {
+    "ok": [
+     "M02",
+     "M08",
+     "M14"
+    ]
+   }
+  },
+  {
+   "label": "全部份數已登記：只能「這次不用膳」",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M02"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M08"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "supplement",
+      "at": "INN-1",
+      "body": {
+       "act": {
+        "meal": "M12"
+       },
+       "newVisit": false
+      }
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "hai",
+    "inn": "INN-1",
+    "fields": [
+     "remaining",
+     "ok"
+    ]
+   },
+   "expect": {
+    "remaining": 0,
+    "ok": []
+   }
+  },
+  {
+   "label": "神社：持有 5 枚 → 最多 3 枚",
+   "call": "shrine",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-02"
+   },
+   "expect": 3
+  },
+  {
+   "label": "神社：已捐 2 枚，補登最多 1 枚",
+   "call": "shrine",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 2
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-02"
+   },
+   "expect": 1
+  },
+  {
+   "label": "神社：持有 1 枚 → 最多 1 枚",
+   "call": "shrine",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-02"
+   },
+   "expect": 1
+  }
+ ]
+}

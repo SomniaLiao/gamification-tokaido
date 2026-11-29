@@ -1,0 +1,1023 @@
+{
+ "id": "F07",
+ "title": "修正：修改、補登、錢幣調整、修正位置、對帳完成",
+ "checks": [
+  {
+   "label": "修改：取代原本的內容（V02 改為 V06）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02"
+        ]
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V06"
+        ]
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "souvenirs"
+    ]
+   },
+   "expect": {
+    "coins": 4,
+    "souvenirs": [
+     "V06"
+    ]
+   }
+  },
+  {
+   "label": "修改位置：棋子移到 1-04，內容改為稻田，抵達先後為修改的序號",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "arrival",
+     "coins",
+     "encounters",
+     "pano"
+    ]
+   },
+   "expect": {
+    "at": "1-04",
+    "arrival": 2,
+    "coins": 5,
+    "encounters": [],
+    "pano": {
+     "rice": 1,
+     "mountain": 0,
+     "sea": 0
+    }
+   }
+  },
+  {
+   "label": "別組還沒登記：可以修改位置",
+   "call": "edit",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      },
+      "id": "a1"
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "allowed": true,
+    "target": "a1",
+    "at": "1-03",
+    "canMove": true
+   }
+  },
+  {
+   "label": "別組登記之後：不能修改位置",
+   "call": "edit",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "allowed": true,
+    "target": "a1",
+    "at": "1-03",
+    "canMove": false
+   }
+  },
+  {
+   "label": "修改沒有改變位置：沿用原紀錄的抵達先後",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "hai",
+      "kind": "move",
+      "at": "1-06",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 3
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "arrival",
+     "hotsprings"
+    ]
+   },
+   "expect": {
+    "at": "1-05",
+    "arrival": 1,
+    "hotsprings": [
+     3
+    ]
+   }
+  },
+  {
+   "label": "補登的範圍：停過的位置、這一段中沒有停過的落腳地",
+   "call": "supplement",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "visited": [
+     "1-02",
+     "1-07"
+    ],
+    "newVisit": [
+     "1-01",
+     "1-03",
+     "1-04",
+     "1-05",
+     "1-06"
+    ]
+   }
+  },
+  {
+   "label": "補登的停留：只算分，不改變位置與抵達先後",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "arrival",
+     "coins",
+     "pano"
+    ]
+   },
+   "expect": {
+    "at": "1-07",
+    "arrival": 2,
+    "coins": 7,
+    "pano": {
+     "rice": 1,
+     "mountain": 0,
+     "sea": 0
+    }
+   }
+  },
+  {
+   "label": "補登的停留之後，該位置列為停過的位置",
+   "call": "supplement",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "visited": [
+     "1-02",
+     "1-04",
+     "1-07"
+    ],
+    "newVisit": [
+     "1-01",
+     "1-03",
+     "1-05",
+     "1-06"
+    ]
+   }
+  },
+  {
+   "label": "補登的停留不占格子：其他組可以停 1-04",
+   "call": "moves",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "ki"
+   },
+   "expect": [
+    "1-02",
+    "1-03",
+    "1-04",
+    "1-05",
+    "1-06",
+    "×1-07 branch-few-teams",
+    "1-08",
+    "1-09",
+    "1-10",
+    "1-11",
+    "1-12",
+    "1-13",
+    "INN-1"
+   ]
+  },
+  {
+   "label": "補登受該次停留的上限：神社已捐 1 枚，補登最多 2 枚",
+   "call": "shrine",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "at": "1-02"
+   },
+   "expect": 2
+  },
+  {
+   "label": "在旅館時，補登的範圍為剛結束的段",
+   "call": "supplement",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-02",
+      "body": {
+       "gate": null,
+       "act": {
+        "donate": 1
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M02"
+       }
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "visited": [
+     "1-02",
+     "1-07",
+     "INN-1"
+    ],
+    "newVisit": [
+     "1-01",
+     "1-03",
+     "1-04",
+     "1-05",
+     "1-06",
+     "1-08",
+     "1-09",
+     "1-10",
+     "1-11",
+     "1-12",
+     "1-13"
+    ]
+   }
+  },
+  {
+   "label": "錢幣調整：0 不行",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": 0
+   },
+   "expect": "range"
+  },
+  {
+   "label": "錢幣調整：＋4 超出範圍",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": 4
+   },
+   "expect": "range"
+  },
+  {
+   "label": "錢幣調整：−3 可以（5 → 2）",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": -3
+   },
+   "expect": null
+  },
+  {
+   "label": "錢幣調整：調整後不得為負（持有 1 枚，−2）",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02",
+         "V04"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": -2
+   },
+   "expect": "negative"
+  },
+  {
+   "label": "錢幣調整：只在旅館",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": 1
+   },
+   "expect": "not-at-inn"
+  },
+  {
+   "label": "錢幣調整：每間旅館一次",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "adjust",
+      "at": "INN-1",
+      "body": {
+       "delta": 1
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": 1
+   },
+   "expect": "used"
+  },
+  {
+   "label": "錢幣調整之後的錢幣（＋1）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "adjust",
+      "at": "INN-1",
+      "body": {
+       "delta": 1
+      }
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins"
+    ]
+   },
+   "expect": {
+    "coins": 6
+   }
+  },
+  {
+   "label": "修正位置：新位置必須空著",
+   "call": "reposition",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "to": "1-05"
+   },
+   "expect": "occupied"
+  },
+  {
+   "label": "修正位置：空著的位置可以",
+   "call": "reposition",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "team": "mizu",
+    "to": "1-06"
+   },
+   "expect": null
+  },
+  {
+   "label": "修正位置：只移動棋子，不重新計算",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-05",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reposition",
+      "at": "1-06",
+      "body": {}
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "arrival",
+     "coins",
+     "encounters"
+    ]
+   },
+   "expect": {
+    "at": "1-06",
+    "arrival": 3,
+    "coins": 8,
+    "encounters": [
+     "kuge"
+    ]
+   }
+  },
+  {
+   "label": "同一段的修改、補登、修正位置筆數（需要協助的判斷）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02"
+        ]
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V06"
+        ]
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-01",
+      "body": {
+       "act": {
+        "buy": [
+         "V07"
+        ]
+       },
+       "newVisit": false
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reposition",
+      "at": "1-02",
+      "body": {}
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "corrections"
+    ]
+   },
+   "expect": {
+    "corrections": {
+     "1": 3
+    }
+   }
+  },
+  {
+   "label": "對帳完成後：不能修改",
+   "call": "edit",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-4",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reconcile",
+      "at": "INN-4",
+      "body": {
+       "coins": 0,
+       "counts": {}
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "allowed": false,
+    "reason": "reconciled"
+   }
+  },
+  {
+   "label": "對帳完成後：不能錢幣調整",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-4",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reconcile",
+      "at": "INN-4",
+      "body": {
+       "coins": 0,
+       "counts": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-4",
+    "delta": 1
+   },
+   "expect": "reconciled"
+  },
+  {
+   "label": "對帳完成後：不能補登",
+   "call": "supplement",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-4",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reconcile",
+      "at": "INN-4",
+      "body": {
+       "coins": 0,
+       "counts": {}
+      }
+     }
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "visited": [],
+    "newVisit": []
+   }
+  },
+  {
+   "label": "對帳完成後：不能修正位置",
+   "call": "reposition",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-4",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reconcile",
+      "at": "INN-4",
+      "body": {
+       "coins": 0,
+       "counts": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "to": "INN-4"
+   },
+   "expect": "reconciled"
+  }
+ ]
+}

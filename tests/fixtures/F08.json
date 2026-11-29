@@ -1,0 +1,1347 @@
+{
+ "id": "F08",
+ "title": "作廢：位置與先後不變，以及每一種連帶效果",
+ "checks": [
+  {
+   "label": "作廢登記：錢幣取消，位置與抵達先後不變",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": null,
+       "act": {}
+      },
+      "id": "a1"
+     }
+    ],
+    "voids": [
+     "a1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "arrival",
+     "coins"
+    ]
+   },
+   "expect": {
+    "at": "1-07",
+    "arrival": 1,
+    "coins": 5
+   }
+  },
+  {
+   "label": "全景照獎賞：依紀錄順序第一個集滿",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-10",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      },
+      "id": "k3"
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-03",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-10",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      },
+      "id": "m3"
+     }
+    ],
+    "fields": [
+     "panoFirst"
+    ]
+   },
+   "expect": {
+    "panoFirst": {
+     "rice": "ki",
+     "mountain": null,
+     "sea": null
+    }
+   }
+  },
+  {
+   "label": "作廢讓黃成為第一個集滿的紀錄：獎賞改由下一個集滿的水取得",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-10",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      },
+      "id": "k3"
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-03",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-10",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      },
+      "id": "m3"
+     }
+    ],
+    "voids": [
+     "k3"
+    ],
+    "fields": [
+     "panoFirst"
+    ]
+   },
+   "expect": {
+    "panoFirst": {
+     "rice": "mizu",
+     "mountain": null,
+     "sea": null
+    }
+   }
+  },
+  {
+   "label": "沒有其他組集滿時不頒發",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-10",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       }
+      },
+      "id": "k3"
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-03",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-04",
+      "body": {
+       "act": {},
+       "newVisit": true
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "supplement",
+      "at": "1-10",
+      "body": {
+       "act": {
+        "enc": "annaibito",
+        "pano": "rice"
+       },
+       "newVisit": true
+      },
+      "id": "m3"
+     }
+    ],
+    "voids": [
+     "k3",
+     "m3"
+    ],
+    "fields": [
+     "panoFirst"
+    ]
+   },
+   "expect": {
+    "panoFirst": {
+     "rice": null,
+     "mountain": null,
+     "sea": null
+    }
+   }
+  },
+  {
+   "label": "膳食被吃完：其他組不能選",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M06"
+       }
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "reasonOf": "M06",
+    "fields": [
+     "reason"
+    ]
+   },
+   "expect": {
+    "reason": "sold-out"
+   }
+  },
+  {
+   "label": "作廢膳食：份數加回 1，該膳食重新列入可選",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M06"
+       }
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "voids": [
+     "k1"
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "reasonOf": "M06",
+    "fields": [
+     "remaining",
+     "reason"
+    ]
+   },
+   "expect": {
+    "remaining": 3,
+    "reason": null
+   }
+  },
+  {
+   "label": "祭り膳：最先抵達的組取得（價格 3、膳食價格合計 3）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "ki",
+    "fields": [
+     "coins",
+     "festival",
+     "mealSpend"
+    ]
+   },
+   "expect": {
+    "coins": 2,
+    "festival": true,
+    "mealSpend": 3
+   }
+  },
+  {
+   "label": "祭り膳：其他組不能選",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "mizu",
+    "inn": "INN-1",
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": false
+   }
+  },
+  {
+   "label": "作廢祭り膳：回到未取得，最先抵達的組可以補登",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "festival"
+       }
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "voids": [
+     "k1"
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "ki",
+    "inn": "INN-1",
+    "fields": [
+     "festival",
+     "done"
+    ]
+   },
+   "expect": {
+    "festival": true,
+    "done": false
+   }
+  },
+  {
+   "label": "最先抵達的組不選祭り膳：作廢，不讓給之後的組",
+   "call": "meal",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "M02"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "team": "mizu",
+    "inn": "INN-1",
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": false
+   }
+  },
+  {
+   "label": "最先抵達的組改了位置（修改）：以修正後的第一個抵達者為準",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "ki",
+      "kind": "edit",
+      "target": "k1",
+      "at": "1-13",
+      "body": {
+       "gate": null,
+       "act": {
+        "value": 2
+       }
+      }
+     }
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": {
+     "first": "mizu",
+     "taken": null,
+     "declined": false
+    }
+   }
+  },
+  {
+   "label": "作廢最先抵達的移動紀錄：棋子不動，最先抵達者不變（D-134）",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      },
+      "id": "k1"
+     },
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "voids": [
+     "k1"
+    ],
+    "settings": {
+     "v4": true,
+     "festivalInn": "INN-1"
+    },
+    "fields": [
+     "festival"
+    ]
+   },
+   "expect": {
+    "festival": {
+     "first": "ki",
+     "taken": null,
+     "declined": false
+    }
+   }
+  },
+  {
+   "label": "付費通過：5 − 1 ＋ 3（農家）＝ 7",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": "pay",
+       "act": {}
+      },
+      "id": "a1"
+     }
+    ],
+    "settings": {
+     "gateAfter": "1-06"
+    },
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "tolls"
+    ]
+   },
+   "expect": {
+    "coins": 7,
+    "tolls": 1
+   }
+  },
+  {
+   "label": "作廢付費通過：退回通行費，位置不變",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-07",
+      "body": {
+       "gate": "pay",
+       "act": {}
+      },
+      "id": "a1"
+     }
+    ],
+    "voids": [
+     "a1"
+    ],
+    "settings": {
+     "gateAfter": "1-06"
+    },
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "tolls",
+     "at"
+    ]
+   },
+   "expect": {
+    "coins": 5,
+    "tolls": 0,
+    "at": "1-07"
+   }
+  },
+  {
+   "label": "特產卡售出 1 張：剩 23 張可選",
+   "call": "village",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V01"
+        ]
+       }
+      },
+      "id": "k1"
+     }
+    ],
+    "team": "mizu",
+    "at": "1-08"
+   },
+   "expect": {
+    "cards": 23,
+    "maxBuy": 3,
+    "budget": 5,
+    "left": 23
+   }
+  },
+  {
+   "label": "作廢特產卡：回到未售出",
+   "call": "village",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V01"
+        ]
+       }
+      },
+      "id": "k1"
+     }
+    ],
+    "voids": [
+     "k1"
+    ],
+    "team": "mizu",
+    "at": "1-08"
+   },
+   "expect": {
+    "cards": 24,
+    "maxBuy": 3,
+    "budget": 5,
+    "left": 24
+   }
+  },
+  {
+   "label": "職人翻到的特產卡：價格 0，計入特產卡",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "shokunin",
+        "card": "V11"
+       }
+      },
+      "id": "k1"
+     }
+    ],
+    "team": "ki",
+    "fields": [
+     "coins",
+     "souvenirs",
+     "encounters"
+    ]
+   },
+   "expect": {
+    "coins": 5,
+    "souvenirs": [
+     "V11"
+    ],
+    "encounters": [
+     "shokunin"
+    ]
+   }
+  },
+  {
+   "label": "作廢職人：特產卡回到未售出",
+   "call": "global",
+   "input": {
+    "records": [
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "shokunin",
+        "card": "V11"
+       }
+      },
+      "id": "k1"
+     }
+    ],
+    "voids": [
+     "k1"
+    ],
+    "fields": [
+     "sold",
+     "decks"
+    ]
+   },
+   "expect": {
+    "sold": 0,
+    "decks": {
+     "hotspring": 0,
+     "encounter": 0,
+     "souvenir": 0
+    }
+   }
+  },
+  {
+   "label": "作廢修改：回到前一版內容",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02"
+        ]
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V06"
+        ]
+       }
+      },
+      "id": "e1"
+     }
+    ],
+    "voids": [
+     "e1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "souvenirs"
+    ]
+   },
+   "expect": {
+    "coins": 3,
+    "souvenirs": [
+     "V02"
+    ]
+   }
+  },
+  {
+   "label": "修改兩次後作廢第二次：回到第一次修改",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02"
+        ]
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V06"
+        ]
+       }
+      },
+      "id": "e1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "e1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V07",
+         "V12"
+        ]
+       }
+      },
+      "id": "e2"
+     }
+    ],
+    "voids": [
+     "e2"
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "souvenirs"
+    ]
+   },
+   "expect": {
+    "coins": 4,
+    "souvenirs": [
+     "V06"
+    ]
+   }
+  },
+  {
+   "label": "作廢原紀錄、修改未作廢：以修改為準（D-134）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V02"
+        ]
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V06"
+        ]
+       }
+      },
+      "id": "e1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "e1",
+      "at": "1-01",
+      "body": {
+       "gate": null,
+       "act": {
+        "buy": [
+         "V07",
+         "V12"
+        ]
+       }
+      },
+      "id": "e2"
+     }
+    ],
+    "voids": [
+     "a1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins",
+     "souvenirs"
+    ]
+   },
+   "expect": {
+    "coins": 3,
+    "souvenirs": [
+     "V07",
+     "V12"
+    ]
+   }
+  },
+  {
+   "label": "作廢改了位置的修改：內容回到前一版，棋子不動（D-134）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "kuge"
+       }
+      },
+      "id": "a1"
+     },
+     {
+      "team": "mizu",
+      "kind": "edit",
+      "target": "a1",
+      "at": "1-04",
+      "body": {
+       "gate": null,
+       "act": {}
+      },
+      "id": "e1"
+     }
+    ],
+    "voids": [
+     "e1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "coins",
+     "encounters",
+     "pano"
+    ]
+   },
+   "expect": {
+    "at": "1-04",
+    "coins": 8,
+    "encounters": [
+     "kuge"
+    ],
+    "pano": {
+     "rice": 0,
+     "mountain": 0,
+     "sea": 0
+    }
+   }
+  },
+  {
+   "label": "作廢修正位置：棋子回到原位置",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reposition",
+      "at": "1-06",
+      "body": {},
+      "id": "p1"
+     }
+    ],
+    "voids": [
+     "p1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "arrival",
+     "help"
+    ]
+   },
+   "expect": {
+    "at": "1-03",
+    "arrival": 1,
+    "help": false
+   }
+  },
+  {
+   "label": "原位置已有其他組：不移動棋子，顯示需要協助",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reposition",
+      "at": "1-06",
+      "body": {},
+      "id": "p1"
+     },
+     {
+      "team": "ki",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {}
+      }
+     }
+    ],
+    "voids": [
+     "p1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "at",
+     "help"
+    ]
+   },
+   "expect": {
+    "at": "1-06",
+    "help": true
+   }
+  },
+  {
+   "label": "作廢錢幣調整：取消",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "adjust",
+      "at": "INN-1",
+      "body": {
+       "delta": 2
+      },
+      "id": "j1"
+     }
+    ],
+    "voids": [
+     "j1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "coins"
+    ]
+   },
+   "expect": {
+    "coins": 5
+   }
+  },
+  {
+   "label": "作廢錢幣調整後可以再調整",
+   "call": "adjust",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-1",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "adjust",
+      "at": "INN-1",
+      "body": {
+       "delta": 2
+      },
+      "id": "j1"
+     }
+    ],
+    "voids": [
+     "j1"
+    ],
+    "team": "mizu",
+    "inn": "INN-1",
+    "delta": 1
+   },
+   "expect": null
+  },
+  {
+   "label": "作廢對帳完成：可以再修改",
+   "call": "edit",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "INN-4",
+      "body": {
+       "gate": null,
+       "act": {
+        "meal": "skip"
+       }
+      }
+     },
+     {
+      "team": "mizu",
+      "kind": "reconcile",
+      "at": "INN-4",
+      "body": {
+       "coins": 0,
+       "counts": {}
+      },
+      "id": "c1"
+     }
+    ],
+    "voids": [
+     "c1"
+    ],
+    "team": "mizu"
+   },
+   "expect": {
+    "allowed": true,
+    "target": "r001",
+    "at": "INN-4",
+    "canMove": true
+   }
+  },
+  {
+   "label": "巫女：捐獻 1 枚（不扣本組錢幣）",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "miko"
+       }
+      },
+      "id": "a1"
+     }
+    ],
+    "team": "mizu",
+    "fields": [
+     "donated",
+     "coins"
+    ]
+   },
+   "expect": {
+    "donated": 1,
+    "coins": 5
+   }
+  },
+  {
+   "label": "作廢巫女：捐獻取消",
+   "call": "team",
+   "input": {
+    "records": [
+     {
+      "team": "mizu",
+      "kind": "move",
+      "at": "1-03",
+      "body": {
+       "gate": null,
+       "act": {
+        "enc": "miko"
+       }
+      },
+      "id": "a1"
+     }
+    ],
+    "voids": [
+     "a1"
+    ],
+    "team": "mizu",
+    "fields": [
+     "donated",
+     "encounters"
+    ]
+   },
+   "expect": {
+    "donated": 0,
+    "encounters": []
+   }
+  }
+ ]
+}

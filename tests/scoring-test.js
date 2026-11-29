@@ -3,6 +3,47 @@
 // 核心的 runFixture 不碰畫面，開發時也在 Node 中執行同一份邏輯
 
 import * as route from '../assets/js/game/route.js';
+import * as stateMod from '../assets/js/game/state.js';
+import * as cond from '../assets/js/game/conditions.js';
+import { DEFAULT_SETTINGS } from '../assets/js/game/rules.js';
+
+// ---------- 由案例建立快照 ----------
+
+/**
+ * 案例的紀錄只寫 team、kind、at、body（與 id、target、void）。
+ * 序號依紀錄在案例中的順序，從 1 起。voids 列出要作廢的紀錄編號（同一組紀錄可用於作廢前後的比較）
+ */
+function snapOf(input) {
+  const order = input.order ?? ['ki', 'mizu', 'hai'];
+  const voids = new Set(input.voids ?? []);
+  const records = (input.records ?? []).map((r, i) => ({
+    seq: i + 1,
+    id: r.id ?? `r${String(i + 1).padStart(3, '0')}`,
+    team: r.team,
+    kind: r.kind ?? 'move',
+    target: r.target ?? null,
+    at: r.at,
+    body: r.body ?? {},
+    void: Boolean(r.void) || voids.has(r.id ?? `r${String(i + 1).padStart(3, '0')}`),
+  }));
+  return {
+    room: { settings: { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) }, order },
+    teams: order.map((team, i) => ({ team, joined: i + 1 })),
+    records,
+  };
+}
+
+function stateOf(input, data) {
+  const snap = snapOf(input);
+  return { snap, state: stateMod.buildState(snap, data) };
+}
+
+function pick(obj, fields) {
+  if (!fields) return obj;
+  const out = {};
+  for (const f of fields) out[f] = obj[f];
+  return out;
+}
 
 // ---------- 輸出的格式 ----------
 
@@ -42,6 +83,71 @@ const CALLS = {
       expired: Boolean(input.expired),
     }));
   },
+  // ---------- 由紀錄重建的狀態（第 2 段） ----------
+  /** 一組的摘要：位置、錢幣、卡片等，fields 指定要比對的欄位 */
+  team(input, data) {
+    const { state } = stateOf(input, data);
+    return pick(stateMod.summarize(state, input.team), input.fields);
+  },
+  /** 全場的狀態：牌疊、全景照獎賞、祭り膳、旅館的膳食數 */
+  global(input, data) {
+    const { state } = stateOf(input, data);
+    const all = {
+      decks: { ...state.decks },
+      panoFirst: { ...state.panoFirst },
+      festival: { first: state.festival.first, taken: state.festival.taken, declined: state.festival.declined },
+      innMeals: Object.fromEntries(state.innMeals),
+      sold: state.souvenirSold.size,
+    };
+    return pick(all, input.fields);
+  },
+  /** 由紀錄重建後，這一組可以點選的位置（含進入條件） */
+  moves(input, data) {
+    const { state } = stateOf(input, data);
+    return formatTargets(cond.targetsFor(state, input.team, { expired: Boolean(input.expired) }));
+  },
+  deck(input, data) {
+    const { state } = stateOf(input, data);
+    return { left: stateMod.deckLeft(state, input.kind), exhausted: cond.deckExhausted(state, input.kind) };
+  },
+  village(input, data) {
+    const { state } = stateOf(input, data);
+    const v = cond.villageChoices(state, input.team, input.at, data.souvenirs);
+    return pick({ cards: v.cards.length, maxBuy: v.maxBuy, budget: v.budget, left: v.left }, input.fields);
+  },
+  shrine(input, data) {
+    const { state } = stateOf(input, data);
+    return cond.shrineMax(state, input.team, input.at);
+  },
+  encounter(input, data) {
+    const { state } = stateOf(input, data);
+    return cond.encounterChoices(state, input.team);
+  },
+  /** 膳食：還能選的份數、最後一份、可以選的膳食、不能選的原因、祭り膳 */
+  meal(input, data) {
+    const { state } = stateOf(input, data);
+    const m = cond.mealChoices(state, input.team, input.inn, data.meals);
+    const out = { remaining: m.remaining, last: m.last, done: m.done, festival: m.festival, ok: m.options.filter((o) => o.ok).map((o) => o.id) };
+    if (input.reasonOf) out.reason = m.options.find((o) => o.id === input.reasonOf).reason;
+    return pick(out, input.fields);
+  },
+  edit(input, data) {
+    const { snap, state } = stateOf(input, data);
+    return cond.editInfo(state, snap.records, input.team);
+  },
+  supplement(input, data) {
+    const { state } = stateOf(input, data);
+    return cond.supplementPlaces(state, input.team);
+  },
+  adjust(input, data) {
+    const { state } = stateOf(input, data);
+    return cond.adjustCheck(state, input.team, input.inn, input.delta);
+  },
+  reposition(input, data) {
+    const { state } = stateOf(input, data);
+    return cond.repositionCheck(state, input.team, input.to);
+  },
+
   /** 兩個位置之間的落腳地數（K02） */
   between(input, data) {
     const r = route.makeRoute(data.route, input.settings ?? {});
