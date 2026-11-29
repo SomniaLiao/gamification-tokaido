@@ -213,6 +213,12 @@ const CALLS = {
     return reflectPrompts(input.room, data.prompts.prompts).map((r) => `${r.id} ${r.source}`);
   },
 
+  /** 由紀錄重建後輪到誰 */
+  turnFromRecords(input, data) {
+    const { state } = stateOf(input, data);
+    return route.whoseTurn(state.route, stateMod.boardOf(state));
+  },
+
   /** 兩個位置之間的落腳地數（K02） */
   between(input, data) {
     const r = route.makeRoute(data.route, input.settings ?? {});
