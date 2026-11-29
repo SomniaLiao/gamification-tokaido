@@ -346,6 +346,13 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 .hotspot.is-current span { background: var(--c-tetsukon); color: var(--c-kinari); }
 /* 半透明加在圓圈上：加在按鈕上會讓按鈕自成一層，圓圈的疊放順序失效（D-117） */
 .hotspot.is-dim span { opacity: 0.3; }
+/* 配置圖較窄時（畫面約 370px 以下的手機），30px 的圓圈會互相重疊，改為 24px（D-125）。
+   以配置圖本身的寬度判斷（容器查詢量的是不含內距的寬度）：
+   寬 279px 時，最近的兩個圓圈（②⑬）中心相距約 30px */
+.board-figure { container-type: inline-size; }
+@container (max-width: 279.98px) {
+  .hotspot span { width: 24px; height: 24px; font-size: 0.875rem; }
+}
 .board-detail { padding: 1rem 1.25rem 1.25rem; border-top: 1px solid var(--c-rikyu); }
 .board-detail-title { margin: 0 0 0.35rem; color: var(--c-tetsukon); font-size: 1.0625rem; }
 .badge-optional {
