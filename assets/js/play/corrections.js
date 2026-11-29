@@ -42,7 +42,7 @@ export function menuBar(strings, { open, onToggle, items, disabled, reasonText }
     if (reasonText) panel.append(para(reasonText, null, 'card-missing'));
     for (const item of items) {
       if (item.href) {
-        // 說明頁（P-227）：比照 P-302 在新分頁開啟，不離開計分頁
+        // 遊戲說明（UI-19）：比照 P-302 在新分頁開啟，不離開計分頁
         const a = el('a', 'btn menu-item');
         a.href = item.href;
         a.target = '_blank';

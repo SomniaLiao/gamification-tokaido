@@ -585,7 +585,7 @@ function menu(game) {
       // 交接不受倒數與對帳的限制
       { id: 'P-224', onClick: startHandover, always: true },
       { id: 'P-226', onClick: startRecords, always: true },
-      { id: 'P-227', href: 'index.html' },
+      { id: 'UI-19', href: 'index.html' },
     ],
   });
 }
@@ -597,7 +597,7 @@ function companionMenu() {
     onToggle: () => { state.menuOpen = !state.menuOpen; render(); },
     disabled: false,
     reasonText: null,
-    items: [{ id: 'P-225', onClick: startClaim }, { id: 'P-226', onClick: startRecords }, { id: 'P-227', href: 'index.html' }],
+    items: [{ id: 'P-225', onClick: startClaim }, { id: 'P-226', onClick: startRecords }, { id: 'UI-19', href: 'index.html' }],
   });
 }
 
