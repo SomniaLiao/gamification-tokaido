@@ -410,6 +410,8 @@ export function createApi(deps = {}) {
   const takeover = (base, room, team) => request(base, { a: 'takeover', room, team, device: deviceId() }, 'POST', LONG_TIMEOUT_MS);
   /** 舊手機的未送出紀錄 */
   const orphan = (base, room, team, oldToken, recs) => request(base, { a: 'orphan', room, team, oldToken, recs });
+  /** 新記錄員處理完舊手機的紀錄（補登或捨棄）後，從伺服器移除（D-137） */
+  const orphanDone = (base, room, token, ids) => request(base, { a: 'orphanDone', room, token, ids });
   /** 反思：小組模式帶身分字串，個人模式帶裝置代碼 */
   const reflect = (base, room, team, text, token) =>
     request(base, token ? { a: 'reflect', room, team, token, text } : { a: 'reflect', room, team, device: deviceId(), text });
@@ -419,6 +421,6 @@ export function createApi(deps = {}) {
   return {
     resolveApiUrl, randomId, deviceId, getToken, saveToken, clearToken,
     request, createPoller, createQueue, createDraftSender,
-    join, claim, takeover, orphan, reflect, readState,
+    join, claim, takeover, orphan, orphanDone, reflect, readState,
   };
 }

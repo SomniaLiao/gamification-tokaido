@@ -322,3 +322,8 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 /* 接手記錄：記錄員失聯時出現在路線圖上方 */
 .takeover { display: grid; gap: 0.5rem; margin: 0.75rem 0.75rem 0; padding: 0.75rem 0.9rem; border-left: 4px solid var(--c-yamabuki); background: var(--c-hakuji); }
 .takeover .btn { justify-self: start; min-height: 48px; }
+/* 舊裝置的未送出紀錄：逐筆一列，補登與捨棄並排 */
+.orphan-panel { border-color: var(--c-yamabuki); border-width: 2px; }
+.orphan-list { display: grid; gap: 0.6rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.orphan-item { padding: 0.5rem 0.6rem; border: 1px solid var(--c-rikyu); border-radius: 8px; background: var(--c-gofun); }
+.orphan-head { margin: 0; font-weight: 700; }

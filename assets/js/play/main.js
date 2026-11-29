@@ -16,7 +16,7 @@ import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from 
 import { confirmBox, menuBar, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { saveJourney } from './journey.js';
-import { claimPanel, handoverCode, handoverPanel, takeoverBox } from './handover.js';
+import { claimPanel, handoverCode, handoverPanel, orphanPanel, takeoverBox } from './handover.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
 const LOAD_ERROR = {
@@ -75,6 +75,8 @@ const state = {
   claimError: null,    // { id, vars }：E-302、E-303 等
   busy: false,         // claim、takeover 等待回應中
   takeoverError: null,
+  orphans: [],         // 新記錄員：舊裝置送來的未送出紀錄（輪詢附帶）
+  orphanHandled: new Set(), // 已選擇補登或捨棄的編號（等伺服器移除前先不顯示）
 };
 let queue = null;
 // 伺服器已收到、但快照還沒讀回來的紀錄。這段時間仍算進畫面，避免分數短暫退回
@@ -268,7 +270,7 @@ function allRecords(extra) {
   const known = new Set(records.map((r) => r.id));
   let seq = records.reduce((m, r) => Math.max(m, r.seq), 0);
   sent = sent.filter((rec) => !known.has(rec.id));
-  const pending = queue ? queue.pending().map((x) => x.rec) : [];
+  const pending = queue && state.role === 'recorder' ? queue.pending().map((x) => x.rec) : [];
   for (const rec of [...sent, ...pending, ...(extra ? [extra] : [])]) {
     if (known.has(rec.id)) continue;
     known.add(rec.id); // 同一筆不重複加入（已送出與佇列中）
@@ -358,6 +360,11 @@ function playView() {
     }));
     parts.push(companionMenu());
     return parts;
+  }
+  // 新記錄員：舊裝置上沒有送出的紀錄，逐筆選擇補登或捨棄（第 10.4 節第三點）
+  if (recorder) {
+    const items = orphanItems(game);
+    if (items.length) parts.push(orphanPanel(s, { items, onSupplement: supplementOrphan, onDiscard: discardOrphan, busy: false }));
   }
   // 同行者：記錄員超過接手門檻沒有聯繫，或這一組沒有記錄員時（第 10.4 節第二點）
   if (!recorder && takeoverOpen()) {
@@ -547,6 +554,128 @@ async function submitTakeover() {
     state.takeoverError = claimError(res);
     render();
   }
+}
+
+// ---------- 舊裝置的未送出紀錄（第 10.4 節第三點） ----------
+
+const KINDS = ['move', 'edit', 'supplement', 'reposition', 'adjust', 'reconcile']; // P-531 的順序
+const ENC_IDS = { shokunin: 'UI-90', annaibito: 'UI-91', samurai: 'UI-92', kuge: 'UI-93', miko: 'UI-94' };
+const ACT_KINDS = ['move', 'edit', 'supplement']; // 這三種的行動可以補登
+
+/**
+ * 舊手機：身分失效時，佇列中尚未送出的紀錄以 orphan 交給伺服器，成功後清空佇列。
+ * 連線錯誤時依重試的間隔再送
+ */
+async function sendOrphans(oldToken, attempt = 0) {
+  const recs = queue ? queue.pending().map((x) => x.rec) : [];
+  if (!recs.length || !oldToken) return;
+  const res = await api.orphan(state.base, state.room, state.team, oldToken, recs.slice(0, 50));
+  if (res.ok || !res.retryable) {
+    // 伺服器不收時（房間已結束等）也清空，避免下次成為記錄員時被送出
+    queue.clear();
+    render();
+    return;
+  }
+  const seconds = RETRY_SECONDS[Math.min(attempt, RETRY_SECONDS.length - 1)];
+  setTimeout(() => sendOrphans(oldToken, attempt + 1), seconds * 1000);
+}
+
+/** 尚未處理的舊紀錄。來自網路，先確認格式 */
+function visibleOrphans(game) {
+  return state.orphans.filter((o) => o && typeof o.id === 'string' && KINDS.includes(o.kind)
+    && game.route.places.has(o.at) && !state.orphanHandled.has(o.id));
+}
+
+/** 畫面用的清單：種類、位置、內容、可能重複、能否補登 */
+function orphanItems(game) {
+  const team = state.team;
+  const t = game.teams.get(team);
+  const records = allRecords().filter((r) => r.team === team && !r.void);
+  const places = supplementPlaces(game, team);
+  return visibleOrphans(game).map((o) => {
+    const body = o.body && typeof o.body === 'object' ? o.body : {};
+    const act = ACT_KINDS.includes(o.kind) && body.act && typeof body.act === 'object' ? body.act : null;
+    const name = placeName(game, o.at);
+    // 與已登記的相同內容（同位置、同行動）標「可能重複」
+    const dup = records.some((r) => r.at === o.at && (act
+      ? ACT_KINDS.includes(r.kind) && JSON.stringify(r.body?.act ?? null) === JSON.stringify(act)
+      : r.kind === o.kind));
+    // 移動類的紀錄只取其行動，補在該位置。位置要在補登的範圍內，且這次停留還沒到上限（第 8.8 節第二點）
+    const inRange = places.visited.includes(o.at) || places.newVisit.includes(o.at);
+    const canSupplement = Boolean(act) && !t.reconciled && inRange && !stopFull(game, team, o.at);
+    return {
+      id: o.id,
+      kind: KINDS.indexOf(o.kind),
+      place: { zh: `${o.at} ${name.zh}`, ja: `${o.at} ${name.ja}` },
+      detail: actDetail(act, body),
+      dup,
+      canSupplement,
+    };
+  });
+}
+
+/** 行動的內容，讓新記錄員對照桌上的卡片（卡名、數字取自素材的資料） */
+function actDetail(act, body) {
+  const s = state.strings;
+  const out = [];
+  if (typeof body.delta === 'number') out.push(fill(s['P-442'], { delta: body.delta > 0 ? `+${body.delta}` : String(body.delta) }));
+  if (!act) return out;
+  const cards = new Map(state.data.souvenirs.cards.map((c) => [c.id, c]));
+  const named = (ids) => ids.filter((id) => cards.has(id)).map((id) => cards.get(id));
+  if (Array.isArray(act.buy) && act.buy.length) {
+    const list = named(act.buy);
+    out.push({ zh: list.map((c) => `${c.id} ${c.zh}`).join('、'), ja: list.map((c) => `${c.id} ${c.ja}`).join('、') });
+  }
+  if (act.value === 2 || act.value === 3) out.push(fill(s['P-308'], { n: act.value }));
+  if ([1, 2, 3].includes(act.donate)) out.push(fill(s['P-346'], { n: act.donate }));
+  if (ENC_IDS[act.enc]) out.push(s[ENC_IDS[act.enc]]);
+  if (act.card && cards.has(act.card)) out.push({ zh: `${act.card} ${cards.get(act.card).zh}`, ja: `${act.card} ${cards.get(act.card).ja}` });
+  if (typeof act.pano === 'string') {
+    const block = state.data.locations.find((b) => b.kind === act.pano);
+    if (block) out.push(block.title);
+  }
+  if (act.meal === 'skip') out.push(s['P-371']);
+  else if (act.meal === 'festival') out.push(fill(s['P-376'], { festivalPrice: state.settings().festivalPrice, festivalScore: state.settings().festivalScore }));
+  else if (typeof act.meal === 'string') {
+    const m = state.data.meals.cards.find((c) => c.id === act.meal);
+    if (m) out.push({ zh: m.zh, ja: m.ja });
+  }
+  return out;
+}
+
+/** 佔位字串先填好，畫面元件只負責以 textContent 寫入 */
+function fill(text, vars) {
+  const one = (t) => t.replace(/\{(\w+)\}/g, (all, k) => (Object.hasOwn(vars, k) ? String(vars[k]) : all));
+  return { zh: one(text.zh), ja: one(text.ja) };
+}
+
+function supplementOrphan(id) {
+  const game = gameState();
+  const o = visibleOrphans(game).find((x) => x.id === id);
+  const item = o && orphanItems(game).find((x) => x.id === id);
+  if (!o || !item || !item.canSupplement) return;
+  const places = supplementPlaces(game, state.team);
+  queue.add({ id: api.randomId(), kind: 'supplement', target: null, at: o.at, body: { act: o.body.act, newVisit: !places.visited.includes(o.at) } });
+  flash('P-419');
+  finishOrphan(id);
+}
+
+function discardOrphan(id) {
+  finishOrphan(id);
+}
+
+/** 補登或捨棄之後：畫面先移除，再請伺服器移除（D-137）。連線錯誤時稍後再送 */
+function finishOrphan(id, attempt = 0) {
+  if (attempt === 0) {
+    state.orphanHandled.add(id);
+    if (!visibleOrphans(gameState()).length) flash('P-525');
+    render();
+  }
+  api.orphanDone(state.base, state.room, state.token, [id]).then((res) => {
+    if (res.ok || !res.retryable || attempt >= 5) return;
+    const seconds = RETRY_SECONDS[Math.min(attempt, RETRY_SECONDS.length - 1)];
+    setTimeout(() => finishOrphan(id, attempt + 1), seconds * 1000);
+  });
 }
 
 /** 交接或接手成功：這台裝置成為記錄員（P-507）。身分字串預設存 sessionStorage */
@@ -994,7 +1123,9 @@ function currentKey() {
     const draftTime = state.role === 'recorder' || state.mode === 'claim' ? '' : (snap.draft?.time ?? '');
     // 同行者另看「接手記錄」是否該出現
     const over = state.role === 'recorder' ? '' : String(takeoverOpen());
-    return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}|${over}`;
+    // 記錄員另看還沒處理的舊紀錄
+    const orphanKey = state.role === 'recorder' ? state.orphans.map((o) => o && o.id).filter((id) => !state.orphanHandled.has(id)).join(',') : '';
+    return `${snap.room.status}|${snap.rev}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}|${over}|${orphanKey}`;
   }
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
   return [snap.room.status, snap.room.order.join(','), teams].join('|');
@@ -1007,6 +1138,7 @@ function receive(data) {
     state.messages = [];
     renderNotices();
   }
+  if (Array.isArray(data.orphans)) state.orphans = data.orphans;
   if (data.same && state.snap) {
     state.snap.draft = data.draft ?? null;
     if (data.idle) {
@@ -1051,6 +1183,7 @@ function companionPop(before) {
 function pollError(res) {
   if (res.code === 'token_invalid') {
     // 身分已失效：交給別的裝置，或房間已關閉。改為同行者（E-301）
+    const oldToken = state.token;
     api.clearToken(state.room);
     draftSender?.cancel();
     draftSender = null;
@@ -1062,6 +1195,7 @@ function pollError(res) {
     say(['E-301'], 'warn');
     poller.setRole('companion');
     render();
+    sendOrphans(oldToken);
   } else if (res.code === 'room_not_found') {
     poller.stop();
     state.room = null;

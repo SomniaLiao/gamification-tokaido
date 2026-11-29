@@ -1882,6 +1882,29 @@ function actionOrphan(req) {
 }
 
 /**
+ * orphanDone：新記錄員對舊手機的紀錄選擇「補登」或「捨棄」之後，從快取移除（D-137）。
+ * 補登時前端先把 supplement 放進佇列，再送 orphanDone。只有目前的記錄員可以移除
+ */
+function actionOrphanDone(req) {
+  const code = needRoom(req.room);
+  const team = recorderTeam(code, req.token);
+  if (!Array.isArray(req.ids) || !req.ids.length || req.ids.length > 50) throw new ApiError('bad_request');
+  const ids = req.ids.map(function (id) {
+    if (typeof id !== 'string' || !id || id.length > 64) throw new ApiError('bad_request');
+    return id;
+  });
+  return withLock(function () {
+    const key = 'orphan:' + code + ':' + team;
+    const old = getLarge(key);
+    const list = old ? JSON.parse(old) : [];
+    const left = list.filter(function (r) { return ids.indexOf(r.id) < 0; });
+    // 已經移除過的編號（重送）也回 ok
+    putLarge(key, JSON.stringify(left), SIX_HOURS);
+    return { left: left.length };
+  });
+}
+
+/**
  * reflect：送出或修改反思。已有反思時視為修改，更新最後修改時間與修改次數（規格書第 9.2.1 節、D-69）。
  * 小組模式以記錄員的身分字串，個人模式以裝置代碼識別（D-84）
  */
@@ -1935,4 +1958,5 @@ POST_ACTIONS.record = actionRecord;
 POST_ACTIONS.claim = actionClaim;
 POST_ACTIONS.takeover = actionTakeover;
 POST_ACTIONS.orphan = actionOrphan;
+POST_ACTIONS.orphanDone = actionOrphanDone;
 POST_ACTIONS.reflect = actionReflect;

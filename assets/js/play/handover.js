@@ -121,3 +121,38 @@ export function takeoverBox(strings, { seconds, busy, error, onTakeover }) {
   box.append(button(strings['P-510'], onTakeover, 'btn btn-primary', busy));
   return box;
 }
+
+/**
+ * 新記錄員：舊裝置上沒有送出的紀錄（第 10.4 節第三點、P-520 至 P-524）。
+ * items：[{ id, kind, place: { zh, ja }, detail: [{ zh, ja }], dup, canSupplement }]
+ * kind 為 P-531 的索引（登記、修改、補登、修正位置、錢幣調整、對帳完成）
+ */
+export function orphanPanel(strings, { items, onSupplement, onDiscard, busy }) {
+  const box = panel(strings, 'P-520');
+  box.classList.add('orphan-panel');
+  const body = el('div', 'card-body');
+  body.append(para(strings['P-521'], null, 'card-note'));
+  const list = el('ul', 'orphan-list');
+  for (const item of items) {
+    const li = el('li', 'orphan-item');
+    const head = el('p', 'orphan-head');
+    head.append(inline(strings['P-531'][item.kind]), ' ', inline(item.place));
+    if (item.dup) {
+      const badge = el('strong', 'badge-last');
+      badge.append(inline(strings['P-524']));
+      head.append(' ', badge);
+    }
+    li.append(head);
+    for (const d of item.detail) li.append(para(d, null, 'preview-note'));
+    const row = el('div', 'choices');
+    row.append(
+      button(strings['P-523'], () => onDiscard(item.id), 'btn', busy),
+      button(strings['P-522'], () => onSupplement(item.id), 'btn btn-primary', busy || !item.canSupplement),
+    );
+    li.append(row);
+    list.append(li);
+  }
+  body.append(list);
+  box.append(body);
+  return box;
+}
