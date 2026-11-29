@@ -461,26 +461,38 @@ function toIso(v) {
 }
 
 /**
- * 預定結束時刻（D-143）：只輸入時刻（例如 14:30）時，試算表存成 1899 年的那個時刻，
- * 這裡視為「今天」的那個時刻。完整的日期時間照原樣使用。
- * getHours 等方法使用腳本的時區（與試算表相同），所以時刻不會偏移
+ * 預定結束時刻（D-143）：只輸入時刻（例如 14:30）時，視為「今天」的那個時刻。完整的日期時間照原樣使用。
+ * value 為儲存格的值，text 為顯示文字。「今天」以試算表的時區判斷（getSpreadsheetTimeZone）。
+ * 只輸入時刻時試算表存成 1899 年 12 月 30 日，1899 年的時區資料是各地的太陽時（台北比 +08:00 多約 6 分鐘），
+ * 直接換算會差幾分鐘，所以時刻從顯示文字取出
  */
-function plannedEndIso(v, now) {
+function plannedEndIso(value, text, now, tz) {
+  if (value === '' || value === null || value === undefined) return null;
+  if (value instanceof Date && !isNaN(value.getTime()) && value.getFullYear() >= 2000) return value.toISOString();
+  const time = parseClock(typeof value === 'string' ? value : text);
+  if (!time) return null;
   now = now || new Date();
-  let h = null, m = 0, sec = 0;
-  if (v instanceof Date && !isNaN(v.getTime())) {
-    if (v.getFullYear() >= 2000) return v.toISOString();
-    h = v.getHours(); m = v.getMinutes(); sec = v.getSeconds();
-  } else if (typeof v === 'string') {
-    // 儲存格設成文字時：「14:30」或「14:30:00」
-    const mt = v.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-    if (!mt) return null;
-    h = Number(mt[1]); m = Number(mt[2]); sec = Number(mt[3] || 0);
-    if (h > 23 || m > 59 || sec > 59) return null;
-  } else {
-    return null;
-  }
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, sec).toISOString();
+  tz = tz || SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  const day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  const offset = Utilities.formatDate(now, tz, 'XXX'); // 例如 +08:00，UTC 時為 Z
+  const pad = function (n) { return ('0' + n).slice(-2); };
+  const d = new Date(day + 'T' + pad(time.h) + ':' + pad(time.m) + ':' + pad(time.s) + offset);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** 顯示文字中的時刻：「14:30」「14:30:00」「下午 2:30」「PM 2:30:00」。日期部分（若有）略過 */
+function parseClock(text) {
+  if (typeof text !== 'string') return null;
+  const mt = text.trim().match(/(上午|下午|午前|午後|AM|PM)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!mt) return null;
+  let h = Number(mt[2]);
+  const m = Number(mt[3]);
+  const s = Number(mt[4] || 0);
+  const ampm = String(mt[1] || mt[5] || '').toUpperCase();
+  if (ampm === '下午' || ampm === '午後' || ampm === 'PM') { if (h < 12) h += 12; }
+  else if ((ampm === '上午' || ampm === '午前' || ampm === 'AM') && h === 12) h = 0;
+  if (h > 23 || m > 59 || s > 59) return null;
+  return { h: h, m: m, s: s };
 }
 
 // ============================================================
@@ -1010,7 +1022,10 @@ function applyTransitions(code) {
   }
 
   invalidateRoom(code);
-  return { row: row, status: status, values: r, col: c, settings: settings, deadline: deadline };
+  // 預定結束時刻有值時才多讀一次顯示文字（只輸入時刻時用，D-143）
+  const endValue = r[c['預定結束時刻']];
+  const plannedEndText = endValue === '' || endValue === null ? '' : String(cell('預定結束時刻').getDisplayValue());
+  return { row: row, status: status, values: r, col: c, settings: settings, deadline: deadline, plannedEndText: plannedEndText };
 }
 
 /** 提交時限的截止時刻。時限為 0、或還沒有反思開始時間時回傳 null */
@@ -1219,7 +1234,7 @@ function statusFromRow(code, info) {
     // 準備中的房間還沒有複製設定，回傳「設定」分頁的現值，讓等待畫面可以先顯示規則
     settings: started ? info.settings : readSettings(false),
     prompts: started ? parseJson(r[c['問句']], {}) : {},
-    plannedEnd: plannedEndIso(r[c['預定結束時刻']]),
+    plannedEnd: plannedEndIso(r[c['預定結束時刻']], info.plannedEndText),
     reflectStart: toIso(r[c['反思開始時間']]),
     reflectMode: reflectMode,
     reflectLocked: !!locked,
