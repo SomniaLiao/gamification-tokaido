@@ -151,8 +151,9 @@ const SHEET_DEFS = [
   },
   {
     name: '記錄員',
-    headers: ['房間碼', '組別', '身分雜湊', '建立時間', '狀態'],
-    text: ['房間碼', '組別', '身分雜湊'],
+    // 裝置代碼雜湊：同一台裝置重送 join 時重新發給身分字串（D-127）
+    headers: ['房間碼', '組別', '身分雜湊', '建立時間', '狀態', '裝置代碼雜湊'],
+    text: ['房間碼', '組別', '身分雜湊', '裝置代碼雜湊'],
     hidden: true,
   },
   {
@@ -248,7 +249,7 @@ function readSettings(writeStatus) {
     const c = checkSetting(def, raw);
     result[def.key] = c.value;
     if (writeStatus && i !== undefined) {
-      tb.sheet.getRange(tb.rowNumbers[i], tb.col['狀態'] + 1).setValue(settingStatusText(c.reason));
+      setCell(tb, tb.rowNumbers[i], '狀態', settingStatusText(c.reason));
     }
   });
   return result;
@@ -323,7 +324,7 @@ function checkAllPrompts() {
     const id = String(r[tb.col['編號']]);
     if (!PROMPT_DEFS.some(function (d) { return d.id === id; })) return;
     const c = checkPrompt(String(r[tb.col['方式']]), r[tb.col['中文']], r[tb.col['日語']]);
-    tb.sheet.getRange(tb.rowNumbers[i], tb.col['狀態'] + 1).setValue(c.status);
+    setCell(tb, tb.rowNumbers[i], '狀態', c.status);
     if (c.use === 'custom') {
       prompts[id] = { mode: 'custom', zh: c.zh, ja: c.ja };
       count.custom++;
@@ -352,16 +353,34 @@ function checkPromptRow(sheet, row) {
 // 五、試算表的讀寫
 // ============================================================
 
+// 同一次執行中讀過的分頁（加速，D-131）。
+// 每一次讀寫試算表約需 0.1 至 0.3 秒，同一個分頁在一次請求中只讀一次。
+// 程式自己的寫入以 setCell、appendObject 同步更新這份資料，所以不必重讀。
+// Apps Script 每一次執行（每個請求、每次選單操作）都從空的開始
+let TABLE_MEMO = {};
+
+function resetMemo() {
+  TABLE_MEMO = {};
+}
+
+/** 分頁的內容被其他方式改變時（刪除列、建立欄位），下次重新讀取 */
+function dirty(name) {
+  delete TABLE_MEMO[name];
+}
+
 /**
  * 讀取整個分頁。col 為「欄位名稱 → 欄位位置（從 0 起）」，
  * 以名稱找欄位，教師調換欄位順序或重新建立欄位後仍能讀取
  */
 function readTable(name) {
+  if (TABLE_MEMO[name]) return TABLE_MEMO[name];
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sheet) throw new Error('missing sheet ' + name);
-  const lastRow = sheet.getLastRow();
-  const lastCol = Math.max(sheet.getLastColumn(), 1);
-  const values = lastRow ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [[]];
+  // getDataRange 一次取得有資料的範圍（比分別查最後一列、最後一欄少兩次呼叫）
+  const values = sheet.getDataRange().getValues();
+  const empty = values.length === 1 && values[0].every(function (v) { return v === ''; });
+  const lastRow = empty ? 0 : values.length;
+  const lastCol = Math.max(values[0].length, 1);
   const col = {};
   values[0].forEach(function (h, i) { if (h !== '' && col[h] === undefined) col[h] = i; });
   sheetDef(name).headers.forEach(function (h) {
@@ -369,7 +388,16 @@ function readTable(name) {
   });
   const rows = values.slice(1);
   const rowNumbers = rows.map(function (_, i) { return i + 2; });
-  return { sheet: sheet, col: col, rows: rows, rowNumbers: rowNumbers };
+  const tb = { sheet: sheet, col: col, rows: rows, rowNumbers: rowNumbers, width: lastCol, lastRow: lastRow };
+  TABLE_MEMO[name] = tb;
+  return tb;
+}
+
+/** 寫入一格，並同步更新讀過的資料 */
+function setCell(tb, row, header, value) {
+  tb.sheet.getRange(row, tb.col[header] + 1).setValue(value);
+  const i = tb.rowNumbers.indexOf(row);
+  if (i >= 0) tb.rows[i][tb.col[header]] = value;
 }
 
 /**
@@ -379,17 +407,26 @@ function readTable(name) {
 function appendObject(name, obj) {
   const tb = readTable(name);
   const def = sheetDef(name);
-  const width = Math.max(tb.sheet.getLastColumn(), 1);
-  const row = tb.sheet.getLastRow() + 1;
-  if (row > tb.sheet.getMaxRows()) tb.sheet.insertRowsAfter(tb.sheet.getMaxRows(), 100);
+  const width = tb.width;
+  const row = tb.lastRow + 1;
+  // 列數不夠時一次加 100 列。純文字格式要在寫入前設定，否則寫入時就已經被轉換。
+  // 既有的列在 setup 與「重新建立欄位」時已整欄設定，所以只有新增的列要另外設定（D-131）
+  const maxRows = tb.sheet.getMaxRows();
+  if (row > maxRows) {
+    tb.sheet.insertRowsAfter(maxRows, 100);
+    (def.text || []).forEach(function (h) { tb.sheet.getRange(maxRows + 1, tb.col[h] + 1, 100, 1).setNumberFormat('@'); });
+  }
   const values = new Array(width).fill('');
   // 核取方塊的欄位預設為未勾選
   (def.checkbox || []).forEach(function (h) { values[tb.col[h]] = false; });
   Object.keys(obj).forEach(function (h) { values[tb.col[h]] = obj[h]; });
-  // 純文字格式要在寫入前設定，否則寫入時就已經被轉換
-  (def.text || []).forEach(function (h) { tb.sheet.getRange(row, tb.col[h] + 1).setNumberFormat('@'); });
   tb.sheet.getRange(row, 1, 1, width).setValues([values]);
+  // 核取方塊與下拉選單只加在新的一列（整欄預先加上核取方塊，空白列也會被算成有資料）
   applyRowValidation(tb.sheet, def, tb.col, row, 1);
+  // 同步更新讀過的資料
+  tb.rows.push(values);
+  tb.rowNumbers.push(row);
+  tb.lastRow = row;
   return row;
 }
 
@@ -438,6 +475,7 @@ function setup() {
  * 建立或補上分頁、欄位、設定列、問句列與驗證。不刪除任何資料，可以重複執行
  */
 function buildStructure() {
+  resetMemo();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   SHEET_DEFS.forEach(function (def) {
     let sheet = ss.getSheetByName(def.name);
@@ -458,6 +496,7 @@ function buildStructure() {
     sheet.setFrozenRows(1);
 
     // 純文字格式套用到整欄（格式不算內容，不影響新增列的位置）
+    dirty(def.name);
     const tb = readTable(def.name);
     const maxRows = sheet.getMaxRows();
     if (maxRows > 1) {
@@ -595,6 +634,7 @@ function onOpen() {
  * 手機的試算表 App 是否執行，列入 P2-8 實測
  */
 function onEdit(e) {
+  resetMemo();
   try {
     const sheet = e.range.getSheet();
     const name = sheet.getName();
@@ -618,6 +658,7 @@ function onEdit(e) {
  * 取不到鎖時顯示 GS-17，其他錯誤顯示 GS-18
  */
 function menuRun(fn) {
+  resetMemo();
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
     notify(t('GS-17'));
@@ -776,8 +817,8 @@ function menuUnlock() {
       notify(t('GS-31', { team: input }));
       return;
     }
-    tb.sheet.getRange(target.row, tb.col['交接碼錯誤次數'] + 1).setValue(0);
-    tb.sheet.getRange(target.row, tb.col['解除鎖定'] + 1).setValue(false);
+    setCell(tb, target.row, '交接碼錯誤次數', 0);
+    setCell(tb, target.row, '解除鎖定', false);
     invalidateRoom(room.code);
     notify(t('GS-32', { team: TEAM_NAME_IDS[target.team] ? teamName(target.team) : target.team }));
   });
@@ -824,6 +865,7 @@ function menuClearReflections() {
     mine.map(function (x) { return x.row; }).sort(function (a, b) { return b - a; }).forEach(function (row) {
       tb.sheet.deleteRow(row);
     });
+    dirty('反思');
     setRoomCell(room.row, '反思模式', '');
     invalidateRoom(room.code);
     notify(t('GS-36', { n: mine.length }));
@@ -855,8 +897,7 @@ function joinedTeams(code) {
 }
 
 function setRoomCell(row, header, value) {
-  const tb = readTable('房間');
-  tb.sheet.getRange(row, tb.col[header] + 1).setValue(value);
+  setCell(readTable('房間'), row, header, value);
 }
 
 function parseJson(s, fallback) {
@@ -968,7 +1009,7 @@ function expireRecorders(code, team) {
     if (String(r[tb.col['房間碼']]) !== code) return;
     if (team && String(r[tb.col['組別']]) !== team) return;
     if (String(r[tb.col['狀態']]) !== '有效') return;
-    tb.sheet.getRange(tb.rowNumbers[i], tb.col['狀態'] + 1).setValue('失效');
+    setCell(tb, tb.rowNumbers[i], '狀態', '失效');
   });
   const cache = CacheService.getScriptCache();
   (team ? [team] : TEAMS).forEach(function (tm) { cache.remove('rec:' + code + ':' + tm); });
@@ -1017,6 +1058,7 @@ function doPost(e) {
 }
 
 function handle(req, actions) {
+  resetMemo();
   try {
     const fn = Object.prototype.hasOwnProperty.call(actions, req.a) ? actions[req.a] : null;
     if (!fn) throw new ApiError('bad_request');
@@ -1467,10 +1509,13 @@ function recorderTeam(code, token) {
 }
 
 /** 產生新的記錄員。同組原有的身分全部失效（同一組別只能有一個有效的記錄員，規格書第 9.3 節第七點） */
-function addRecorder(code, team) {
+function addRecorder(code, team, deviceHash) {
   expireRecorders(code, team);
   const token = newToken();
-  appendObject('記錄員', { '房間碼': code, '組別': team, '身分雜湊': sha256(token), '建立時間': new Date(), '狀態': '有效' });
+  appendObject('記錄員', {
+    '房間碼': code, '組別': team, '身分雜湊': sha256(token), '建立時間': new Date(), '狀態': '有效',
+    '裝置代碼雜湊': deviceHash,
+  });
   cache().remove('rec:' + code + ':' + team);
   beat(code, team);
   return token;
@@ -1601,11 +1646,18 @@ function teamRow(code, team) {
 function actionJoin(req) {
   const code = needRoom(req.room);
   const team = needTeam(req.team);
-  needDevice(req.device);
+  const deviceHash = sha256(needDevice(req.device));
   return withLock(function () {
     const st = statusLocked(code);
     needStatus(st, ['ready', 'playing']);
-    if (recorderHashes(code)[team]) return { role: 'companion' };
+    if (recorderHashes(code)[team]) {
+      // 已有記錄員。若就是這台裝置（上一次的回應在路上遺失、逾時後重送），重新發給身分字串，
+      // 舊的作廢。其他裝置成為同行者（D-127）
+      if (recorderDevice(code, team) !== deviceHash) return { role: 'companion' };
+      const again = addRecorder(code, team, deviceHash);
+      refreshRoom(code);
+      return { role: 'recorder', token: again };
+    }
 
     if (!teamRow(code, team)) {
       const joined = joinedTeams(code);
@@ -1615,10 +1667,22 @@ function actionJoin(req) {
         setRoomCell(st.row, '出發順序', st.order.concat([team]).join(','));
       }
     }
-    const token = addRecorder(code, team);
+    const token = addRecorder(code, team, deviceHash);
     refreshRoom(code);
     return { role: 'recorder', token: token };
   });
+}
+
+/** 這一組有效的記錄員是由哪一台裝置取得的（裝置代碼的雜湊）。沒有時回傳空字串 */
+function recorderDevice(code, team) {
+  const tb = readTable('記錄員');
+  for (let i = tb.rows.length - 1; i >= 0; i--) {
+    const r = tb.rows[i];
+    if (String(r[tb.col['房間碼']]) === code && String(r[tb.col['組別']]) === team && String(r[tb.col['狀態']]) === '有效') {
+      return String(r[tb.col['裝置代碼雜湊']]);
+    }
+  }
+  return '';
 }
 
 /** poll：同 state，兼作記錄員的心跳，另附舊手機的未送出紀錄 */
@@ -1691,7 +1755,7 @@ function actionRecord(req) {
 
     if (rec.kind === 'reconcile') {
       const tr = teamRow(code, team);
-      if (tr) tr.tb.sheet.getRange(tr.row, tr.tb.col['對帳完成時間'] + 1).setValue(now);
+      if (tr) setCell(tr.tb, tr.row, '對帳完成時間', now);
       // 已加入的組全部對帳完成時，自動轉為反思中（規格書第 9.5 節第二點）
       const snap = refreshRoom(code).snap;
       if (snap.teams.length && snap.teams.every(function (tm) { return tm.reconciled; })) {
@@ -1710,34 +1774,40 @@ function actionRecord(req) {
 function actionClaim(req) {
   const code = needRoom(req.room);
   const team = needTeam(req.team);
-  needDevice(req.device);
+  const deviceHash = sha256(needDevice(req.device));
   if (typeof req.code !== 'string' || !/^\d{4}$/.test(req.code)) throw new ApiError('bad_request');
   return withLock(function () {
     needStatus(statusLocked(code), ['playing', 'reflecting']);
     const tr = teamRow(code, team);
     if (!tr) throw new ApiError('code_wrong');
     const c = tr.tb.col;
-    const cell = function (h) { return tr.tb.sheet.getRange(tr.row, c[h] + 1); };
+    const set = function (h, v) { setCell(tr.tb, tr.row, h, v); };
     let count = Number(tr.values[c['交接碼錯誤次數']]) || 0;
     // 教師勾選「解除鎖定」：錯誤次數歸零並取消勾選（規格書第 9.1.2 節第四點）
     if (tr.values[c['解除鎖定']] === true) {
       count = 0;
-      cell('交接碼錯誤次數').setValue(0);
-      cell('解除鎖定').setValue(false);
+      set('交接碼錯誤次數', 0);
+      set('解除鎖定', false);
+    }
+    // 這台裝置已經是記錄員（上一次的回應遺失後重送）：重新發給身分字串（D-127）
+    if (recorderHashes(code)[team] && recorderDevice(code, team) === deviceHash) {
+      const again = addRecorder(code, team, deviceHash);
+      refreshRoom(code);
+      return { token: again };
     }
     if (count >= CLAIM_LIMIT) throw new ApiError('locked');
 
     const hash = recorderHashes(code)[team];
     if (!hash || handoffCode(hash) !== req.code) {
       count += 1;
-      cell('交接碼錯誤次數').setValue(count);
+      set('交接碼錯誤次數', count);
       invalidateRoom(code);
       // 剩餘次數供 E-302「還可以再試 {left} 次」使用（D-126）
       if (count >= CLAIM_LIMIT) throw new ApiError('locked');
       throw new ApiError('code_wrong', { left: CLAIM_LIMIT - count });
     }
-    cell('交接碼錯誤次數').setValue(0);
-    const token = addRecorder(code, team);
+    set('交接碼錯誤次數', 0);
+    const token = addRecorder(code, team, deviceHash);
     refreshRoom(code);
     return { token: token };
   });
@@ -1747,12 +1817,13 @@ function actionClaim(req) {
 function actionTakeover(req) {
   const code = needRoom(req.room);
   const team = needTeam(req.team);
-  needDevice(req.device);
+  const deviceHash = sha256(needDevice(req.device));
   return withLock(function () {
     const st = statusLocked(code);
     needStatus(st, ['playing', 'reflecting']);
     if (!teamRow(code, team)) throw new ApiError('bad_request');
-    if (recorderHashes(code)[team]) {
+    // 這台裝置已經是記錄員時直接重新發給（D-127），否則要等記錄員超過接手門檻
+    if (recorderHashes(code)[team] && recorderDevice(code, team) !== deviceHash) {
       const b = Number(cache().get('beat:' + code + ':' + team));
       if (!b) {
         // 心跳不存在時視為剛聯繫
@@ -1762,7 +1833,7 @@ function actionTakeover(req) {
       const limit = Number(st.settings && st.settings.takeoverSeconds) || 60;
       if ((Date.now() - b) / 1000 < limit) throw new ApiError('recorder_active');
     }
-    const token = addRecorder(code, team);
+    const token = addRecorder(code, team, deviceHash);
     refreshRoom(code);
     return { token: token };
   });
@@ -1830,9 +1901,9 @@ function actionReflect(req) {
     });
     if (i >= 0) {
       const row = tb.rowNumbers[i];
-      tb.sheet.getRange(row, c['內容'] + 1).setValue(safeCell(req.text));
-      tb.sheet.getRange(row, c['最後修改時間'] + 1).setValue(now);
-      tb.sheet.getRange(row, c['修改次數'] + 1).setValue((Number(tb.rows[i][c['修改次數']]) || 0) + 1);
+      setCell(tb, row, '內容', safeCell(req.text));
+      setCell(tb, row, '最後修改時間', now);
+      setCell(tb, row, '修改次數', (Number(tb.rows[i][c['修改次數']]) || 0) + 1);
     } else {
       appendObject('反思', {
         '房間碼': code, '組別': team, '模式': modeZh, '裝置代碼雜湊': devHash, '內容': safeCell(req.text),

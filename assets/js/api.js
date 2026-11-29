@@ -15,6 +15,8 @@ export const POLL_INTERVAL = Object.freeze({ host: 2000, recorder: 3000, compani
 // 寫入失敗後的重試間隔（秒，第 9.7 節第三點），之後每 60 秒
 export const RETRY_SECONDS = Object.freeze([2, 4, 8, 16, 32, 60]);
 const TIMEOUT_MS = 10000;   // 請求逾時（第 9.2 節第三點）
+// 加入與交接是一次性的寫入，伺服器常需要 5 至 10 秒，逾時放寬為 30 秒（D-128）
+export const LONG_TIMEOUT_MS = 30000;
 const STALL_FACTOR = 4;     // 讀取停滯：超過「間隔 × 4」沒有成功（第 9.7 節第二點）
 
 // 可以重試的錯誤：網路錯誤、逾時、回應不是 JSON、伺服器忙碌、伺服器未預期的錯誤
@@ -106,13 +108,13 @@ export function createApi(deps = {}) {
    * 送出一次請求。回傳 { ok: true, data } 或 { ok: false, code, retryable, extra }。
    * 讀取（不含憑證）用 GET。含身分字串或裝置代碼時用 POST，內容為 text/plain（不觸發預檢）
    */
-  async function request(base, payload, method = 'POST') {
+  async function request(base, payload, method = 'POST', timeoutMs = TIMEOUT_MS) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false;
     const timer = env.setTimeout(() => {
       timedOut = true;
       controller?.abort();
-    }, TIMEOUT_MS);
+    }, timeoutMs);
     try {
       let res;
       if (method === 'GET') {
@@ -395,11 +397,12 @@ export function createApi(deps = {}) {
   }
 
   /** 加入：沒有記錄員時成為記錄員並取得身分字串（第 9.2.1 節） */
-  const join = (base, room, team) => request(base, { a: 'join', room, team, device: deviceId() });
+  // 回應遺失後重送時，伺服器以裝置代碼認出同一台裝置，重新發給身分字串（D-127）
+  const join = (base, room, team) => request(base, { a: 'join', room, team, device: deviceId() }, 'POST', LONG_TIMEOUT_MS);
   /** 以交接碼成為記錄員 */
-  const claim = (base, room, team, code) => request(base, { a: 'claim', room, team, device: deviceId(), code });
+  const claim = (base, room, team, code) => request(base, { a: 'claim', room, team, device: deviceId(), code }, 'POST', LONG_TIMEOUT_MS);
   /** 接手記錄 */
-  const takeover = (base, room, team) => request(base, { a: 'takeover', room, team, device: deviceId() });
+  const takeover = (base, room, team) => request(base, { a: 'takeover', room, team, device: deviceId() }, 'POST', LONG_TIMEOUT_MS);
   /** 舊手機的未送出紀錄 */
   const orphan = (base, room, team, oldToken, recs) => request(base, { a: 'orphan', room, team, oldToken, recs });
   /** 反思：小組模式帶身分字串，個人模式帶裝置代碼 */

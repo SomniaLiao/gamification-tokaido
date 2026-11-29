@@ -137,7 +137,8 @@ function render() {
     if (state.roomError) form.focus();
     return;
   }
-  if (!state.snap) {
+  // 房間的資料還沒讀到，或正在等加入的回應（伺服器可能需要 5 至 10 秒）
+  if (!state.snap || state.joining) {
     const p = document.createElement('p');
     p.className = 'join-loading';
     main.replaceChildren(appendBilingual(p, s['UI-10']));
