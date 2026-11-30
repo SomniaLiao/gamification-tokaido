@@ -432,6 +432,27 @@ export function createApi(deps = {}) {
         timer = null;
         has = false;
       },
+      /**
+       * 離開頁面時（上一頁、連到說明頁）送出草稿 null（D-167 補註）。
+       * 頁面關掉後一般的請求會被中斷，改用 keepalive：瀏覽器在頁面離開後仍把這一次送完。
+       * 不等回應，失敗時由伺服器的 10 秒心跳判斷收尾
+       */
+      closeOnLeave() {
+        if (timer !== null) env.clearTimeout(timer);
+        timer = null;
+        has = false;
+        last = env.now();
+        try {
+          env.fetch(options.base, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ a: 'draft', room: options.room, token: options.getToken(), draft: null }),
+            keepalive: true,
+          }).catch(() => {});
+        } catch {
+          // 不支援 keepalive 等情況：不處理，交給伺服器的心跳
+        }
+      },
     };
   }
 

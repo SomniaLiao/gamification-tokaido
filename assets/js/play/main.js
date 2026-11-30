@@ -333,6 +333,18 @@ function syncDraft() {
   draftSender.update(body);
 }
 
+// 離開頁面（瀏覽器上一頁、選單的說明頁、行動卡的完整規則）時行動卡還開著：送出草稿 null，
+// 主控頁不會一直顯示登記中（D-167 補註）。頁面內的取消、登記、切換畫面由 syncDraft 送出
+window.addEventListener('pagehide', () => {
+  if (!draftSender || state.role !== 'recorder' || lastDraft === 'null') return;
+  draftSender.closeOnLeave();
+  lastDraft = 'null';
+});
+// 按上一頁回到這一頁（瀏覽器從快取還原，畫面維持離開前的樣子）：行動卡還開著時重新送出草稿
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) syncDraft();
+});
+
 // ---------- 遊戲中（第 10.6 節） ----------
 
 function playing() {

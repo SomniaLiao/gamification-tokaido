@@ -1588,6 +1588,9 @@ function addRecorder(code, team, deviceHash) {
     '裝置代碼雜湊': deviceHash,
   });
   cache().remove('rec:' + code + ':' + team);
+  // 交接（claim）、接手（takeover）時，舊記錄員留下的草稿不延續到新記錄員（D-167 補註）。
+  // 設為 null：主控頁不再顯示登記中，同行者的行動卡也跟著關閉
+  writeDraft(code, team, null);
   beat(code, team);
   return token;
 }
@@ -1786,11 +1789,15 @@ function actionDraft(req) {
   const json = JSON.stringify(req.draft);
   if (json.length > TEXT_MAX.draft) throw new ApiError('too_long', { max: TEXT_MAX.draft });
   beat(code, team);
-  const key = 'draft:' + code + ':' + team;
   const old = readDraft(code, team);
-  if (old && Date.now() - Date.parse(old.time) < 2000) return { ignored: true };
-  cache().put(key, JSON.stringify({ team: team, body: req.draft, time: new Date().toISOString() }), SIX_HOURS);
+  // 關閉行動卡（null）一律接受：離開頁面時只送得出這一次，被忽略的話主控頁會留著登記中（D-167 補註）
+  if (req.draft !== null && old && Date.now() - Date.parse(old.time) < 2000) return { ignored: true };
+  writeDraft(code, team, req.draft);
   return {};
+}
+
+function writeDraft(code, team, body) {
+  cache().put('draft:' + code + ':' + team, JSON.stringify({ team: team, body: body, time: new Date().toISOString() }), SIX_HOURS);
 }
 
 /**
