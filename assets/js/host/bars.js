@@ -47,9 +47,10 @@ function needsHelp(game, t) {
  * game：buildState 的結果。snap：快照（records、room.started）。
  * live：{ editing: { 組: true }, idle: { 組: 秒數或 null } }（版本相同的回應也會更新）。
  * now：以伺服器時間換算的現在時刻（毫秒）。
+ * offline：離線模式中（第 11.7 節）。收不到新的資料，不判斷最後更新的變色、登記中與記錄員失聯（D-165）。
  * 回傳 Map：組 → { editing, help, lost, last: { seconds, late } 或 null }
  */
-function teamStatuses(game, { snap, live, now }) {
+function teamStatuses(game, { snap, live, now, offline = false }) {
   const settings = game.settings;
   // 房間還沒開始時 started 為空值，這時不顯示最後更新（D-155）
   const started = Date.parse(snap.room.started ?? '');
@@ -62,14 +63,14 @@ function teamStatuses(game, { snap, live, now }) {
     let last = null;
     if (lastTime !== null) {
       const seconds = Math.max(0, Math.floor((now - lastTime) / 1000));
-      last = { seconds, late: t.team === turn && seconds >= (settings.bannerMinutes ?? 2) * 60 };
+      last = { seconds, late: !offline && t.team === turn && seconds >= (settings.bannerMinutes ?? 2) * 60 };
     }
     // 記錄員失聯：閒置秒數超過接手門檻，或目前沒有記錄員（第 10.5 節）
     const idle = Object.hasOwn(live.idle ?? {}, t.team) ? live.idle[t.team] : null;
     result.set(t.team, {
-      editing: Boolean(live.editing?.[t.team]),
+      editing: !offline && Boolean(live.editing?.[t.team]),
       help: needsHelp(game, t),
-      lost: idle === null || idle > (settings.takeoverSeconds ?? 60),
+      lost: !offline && (idle === null || idle > (settings.takeoverSeconds ?? 60)),
       last,
     });
   }
@@ -88,8 +89,8 @@ function lastTag(strings, last) {
  * 各組欄位。
  * data：{ souvenirs, meals }，其餘參數見 teamStatuses
  */
-export function barsView(strings, { game, data, snap, live, now }) {
-  const statuses = teamStatuses(game, { snap, live, now });
+export function barsView(strings, { game, data, snap, live, now, offline }) {
+  const statuses = teamStatuses(game, { snap, live, now, offline });
   const rows = [...game.teams.values()].map((t, index) => ({ t, index, total: teamScore(game, t.team, data).total }));
   // 依總分排列，同分時依出發順序
   rows.sort((a, b) => b.total - a.total || a.index - b.index);
@@ -133,9 +134,10 @@ export function barsView(strings, { game, data, snap, live, now }) {
 /**
  * 畫面高度不足時（110%、130%）路線上方的彙整列（D-157）：
  * 只列出有狀況的組（需要協助、記錄員失聯、最後更新變成深緋色），各組欄位捲動到畫面外也看得到。
- * 是否顯示由 CSS 依畫面高度決定。沒有狀況時回傳 null
+ * 是否顯示由 CSS 依畫面高度決定。沒有狀況時回傳 null。離線模式中不顯示（D-165）
  */
-export function alertsView(strings, { game, snap, live, now }) {
+export function alertsView(strings, { game, snap, live, now, offline }) {
+  if (offline) return null;
   const statuses = teamStatuses(game, { snap, live, now });
   const box = el('div', 'host-alerts');
   for (const team of game.order) {

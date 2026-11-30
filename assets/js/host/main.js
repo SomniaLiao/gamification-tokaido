@@ -14,6 +14,7 @@ import { beforeFirstMove, boardView, orderView } from './board.js';
 import { alertsView, barsView } from './bars.js';
 import { feedView } from './feed.js';
 import { bannersView, settingsBanner, variantNamesFrom } from './banners.js';
+import { offlineView } from './offline.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -46,7 +47,13 @@ const state = {
   data: null,        // 遊戲資料：route、souvenirs、meals、locations（落腳地圖鑑的名稱）
   live: { editing: {}, idle: {} }, // 登記中與記錄員的閒置秒數：版本相同的回應也會更新
   clockOffset: 0,    // 伺服器時間 − 這台裝置的時間（毫秒），「最後更新」以伺服器時間計算
+  offline: false,    // 離線模式：遊戲中連續 60 秒連不上伺服器（第 11.7 節）
+  lastOk: Date.now(), // 最後一次成功讀取的時刻
 };
+// 離線模式手動輸入的總分（組 → 文字）。只放在記憶體中，恢復連線後保留，重新整理或換房間時清除（D-25、D-164）
+const offlineTotals = new Map();
+// 連續失敗多久進入離線模式（與計分頁相同，第 10.5 節）
+const OFFLINE_MS = 60000;
 let poller = null;
 let langButton = null;
 let settings = null;
@@ -138,7 +145,7 @@ function renderNotes() {
 function currentKey() {
   const snap = state.snap;
   const teams = snap?.teams ? snap.teams.map((t) => `${t.team}:${t.joined}`).join(',') : '';
-  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams, recordsSig(snap)].join('|');
+  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams, recordsSig(snap), state.offline].join('|');
 }
 
 /**
@@ -223,8 +230,13 @@ function playingView() {
   alertsBox = document.createElement('div');
   alertsBox.className = 'host-alerts-slot';
   parts.push(alertsBox);
-  if (beforeFirstMove(snap.records ?? [])) parts.push(orderView(s, game.order));
-  parts.push(boardView(s, state.data, game));
+  if (state.offline) {
+    // 離線模式：路線上的位置已不會更新（以桌上的圖板為準），改放手動輸入總分的表格（D-163）
+    parts.push(offlineView(s, { order: game.order, values: offlineTotals }));
+  } else {
+    if (beforeFirstMove(snap.records ?? [])) parts.push(orderView(s, game.order));
+    parts.push(boardView(s, state.data, game));
+  }
 
   const lower = document.createElement('div');
   lower.className = 'host-main';
@@ -256,7 +268,7 @@ function playingView() {
 /** 各組欄位與彙整列：資料改變時與每秒（最後更新的秒數）重畫，只換掉這兩區 */
 function renderBars() {
   if (!game || !barsBox) return;
-  const input = { game, data: state.data, snap: state.snap, live: state.live, now: Date.now() + state.clockOffset };
+  const input = { game, data: state.data, snap: state.snap, live: state.live, now: Date.now() + state.clockOffset, offline: state.offline };
   barsBox.replaceChildren(barsView(state.strings, input));
   const alerts = alertsView(state.strings, input);
   alertsBox.replaceChildren(...(alerts ? [alerts] : []));
@@ -269,6 +281,7 @@ function renderBars() {
     variantNames: state.data.variantNames,
     promptDefaults: state.data.prompts,
     firstMoveDone: !beforeFirstMove(state.snap.records ?? []),
+    offline: state.offline,
   }));
   fitBanners();
 }
@@ -345,6 +358,7 @@ async function enterRoom(code) {
     leaveRoom('E-201');
     return;
   }
+  resetOffline();
   if (res.ok) {
     state.snap = res.data;
     updateLive(res.data);
@@ -361,6 +375,7 @@ async function enterRoom(code) {
 function leaveRoom(error) {
   poller?.stop();
   poller = null;
+  resetOffline();
   remove('session', ROOM_KEY);
   state.room = null;
   state.snap = null;
@@ -401,6 +416,7 @@ function startPolling() {
 
 function receive(data) {
   updateLive(data);
+  markOk();
   // 版本相同時只有登記中的標示與閒置秒數：只重畫各組欄位
   if (data.same) {
     renderBars();
@@ -412,8 +428,42 @@ function receive(data) {
 }
 
 function pollError(res) {
-  // 房間被刪除：回到輸入房間碼的畫面。連線錯誤時輪詢會自動再試（離線模式在之後的步驟加入）
-  if (res.code === 'room_not_found') leaveRoom('E-201');
+  // 房間被刪除：回到輸入房間碼的畫面。連線錯誤時輪詢會自動再試
+  if (res.code === 'room_not_found') {
+    leaveRoom('E-201');
+    return;
+  }
+  markFail(res);
+}
+
+// ---------- 離線模式（第 11.7 節） ----------
+
+/** 換房間或回到輸入房間碼時：離開離線模式，清除輸入過的總分 */
+function resetOffline() {
+  state.offline = false;
+  state.lastOk = Date.now();
+  offlineTotals.clear();
+}
+
+/** 讀取成功：離開離線模式。表格消失，輸入過的值留在記憶體中（D-164） */
+function markOk() {
+  state.lastOk = Date.now();
+  if (state.offline) {
+    state.offline = false;
+    render();
+  }
+}
+
+/**
+ * 讀取失敗：從上次成功起連續 60 秒都失敗時進入離線模式。
+ * 伺服器忙碌（busy）有回應，不算連不上。只在遊戲中進入（D-166）
+ */
+function markFail(res) {
+  if (!res || !res.retryable || res.code === 'busy') return;
+  if (state.offline || state.snap?.room?.status !== 'playing') return;
+  if (Date.now() - state.lastOk < OFFLINE_MS) return;
+  state.offline = true;
+  render();
 }
 
 // ---------- 開始 ----------

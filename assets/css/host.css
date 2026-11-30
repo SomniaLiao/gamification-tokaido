@@ -422,3 +422,24 @@ html[data-lang-mode="both"] .ready-side .banner-settings .t-ja { font-size: 0.85
 .ready-side { gap: 0.45rem; }
 .ready-side .ready-room { font-size: clamp(3.25rem, 6.2vw, 5.5rem); }
 .ready-side .ready-joined .team-label { font-size: 1.25rem; }
+
+/* ---------- 離線模式（P3-2 第 5 段，第 11.7 節） ---------- */
+/* 取代路線的區域（D-163）。投影時全班也看得到，數字放大。各組一列，組名與圓章排成一行，不把畫面撐高 */
+.host-offline { padding: 0.6rem 1.5rem 0.4rem; border-bottom: 1px solid var(--c-rikyu); }
+.host-offline > .host-section-title { margin-bottom: 0.25rem; font-size: 1.375rem; color: var(--c-kokihi); }
+.offline-table { border-collapse: collapse; }
+.offline-table th,
+.offline-table td { padding: 0.15rem 1.25rem 0.15rem 0; text-align: left; vertical-align: middle; font-weight: 400; }
+.offline-table thead th { padding-bottom: 0; font-size: 0.9375rem; color: var(--c-kurotsurubami); }
+html[data-lang-mode="both"] .offline-table thead th .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .offline-table thead th .t-ja { color: inherit; }
+.offline-table .team-label { display: inline-flex; gap: 0.6rem; align-items: center; font-size: 1.25rem; font-weight: 700; }
+html[data-lang-mode="both"] .offline-table .team-label-name .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .offline-table .team-label-name .t-ja { font-size: 0.875rem; font-weight: 400; }
+.offline-input {
+  width: 4.5ch; padding: 0 0.4rem;
+  font-family: var(--font-code); font-size: 1.625rem; font-weight: 700; line-height: 1.3; text-align: right;
+  color: var(--c-tetsukon); background: var(--c-gofun);
+  border: 2px solid var(--c-rikyu); border-radius: 4px;
+}
+.offline-input:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; border-color: var(--c-ai); }
