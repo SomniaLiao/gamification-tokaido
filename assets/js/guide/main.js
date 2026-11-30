@@ -4,6 +4,7 @@
 import { DEFAULT_SETTINGS, INN_NAME_IDS } from '../game/rules.js';
 import { appendBilingual, createLangSwitch, initLangMode, setPageTitle } from '../i18n.js';
 import { isValidId } from '../paths.js';
+import { ENC_WORDS, LOC_WORDS } from '../learn-words.js';
 import { renderBlocks, renderChapter } from '../render.js';
 import { initSidebar } from '../sidebar.js';
 import { initSpeech } from '../speech.js';
@@ -49,12 +50,7 @@ function showLoadError(error) {
 }
 
 // ---------- 這一局遇到的詞（規格書第 4.2.2 節第四點、D-86） ----------
-
-const LOC_WORDS = {
-  village: 'W-A01', hotspring: 'W-A03', shrine: 'W-A04', encounter: 'W-A05',
-  inn: 'W-A06', farm: 'W-A07', rice: 'W-D01', mountain: 'W-D02', sea: 'W-D03',
-};
-const ENC_WORDS = { shokunin: 'W-F01', annaibito: 'W-F02', samurai: 'W-F03', kuge: 'W-F04', miko: 'W-F05' };
+// 落腳地種類與邂逅的對照在 learn-words.js（計分頁的旅程結束畫面共用）
 
 // 網址為 index.html#g6?hl=souvenir:V01,meal:M03,loc:village,enc:samurai。
 // 只接受這四種格式，其他一律忽略

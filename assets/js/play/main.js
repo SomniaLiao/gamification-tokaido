@@ -26,7 +26,9 @@ import { reflectPrompts } from '../prompts.js';
 import {
   REFLECT_MAX, charCount, countLine, createReflectInput, deadlineLine, reflectView, settleFold, startReflectButton,
 } from './reflect.js';
-import { saveJourney } from './journey.js';
+import { cleanupJourneys, markClosedSeen, saveJourney } from './journey.js';
+import { journeyEndView } from './journey-end.js';
+import { journeyWords } from '../learn-words.js';
 import { claimPanel, handoverCode, handoverPanel, orphanPanel, takeoverBox } from './handover.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -347,9 +349,9 @@ function renderView() {
     return;
   }
   if (room.status === 'closed') {
-    // 已關閉的房間也顯示結果，不放〔開始反思〕（D-184）
+    // 旅程結束畫面在上，結算收合在下，不放〔開始反思〕（第 10.10 節、D-184、D-187）
     hideConceptLabel();
-    parts.push(settleScreen());
+    parts.push(...closedView());
     main.replaceChildren(...parts);
     return;
   }
@@ -548,6 +550,32 @@ function reflectMenu() {
     reasonText: null,
     items,
   });
+}
+
+/**
+ * 房間已關閉：旅程結束畫面（第 10.10 節）與收合的結算（D-187）。
+ * 最終分數取自本機的旅程（tkd.journey），沒有時以快照計算並補存。已送出的反思不顯示（D-187）
+ */
+function closedView() {
+  const s = state.strings;
+  const snap = state.snap;
+  const game = buildState({ room: snap.room, teams: snap.teams, records: snap.records }, state.data);
+  const journey = markClosedSeen(state.room, state.team, game, teamScore(game, state.team, state.data).total);
+  const parts = [];
+  if (journey) {
+    const { hl, ids } = journeyWords(journey, game.route);
+    // 特產與膳食的詞只存 ref，文字取自 souvenirs.json 與 meals.json（D-59，與說明頁相同）
+    const cards = new Map([...state.data.souvenirs.cards, ...state.data.meals.cards].map((c) => [c.id, c]));
+    const words = state.data.learn.words.map((w) => (w.ref ? { ...cards.get(w.ref), id: w.id } : w));
+    const byId = new Map(words.map((w) => [w.id, w]));
+    parts.push(journeyEndView(s, {
+      total: journey.total,
+      words: ids.map((id) => byId.get(id)).filter((w) => w && w.ja && w.zh),
+      hl,
+    }));
+  }
+  parts.push(settleFold(s, settleScreen(), { open: state.settleOpen, onToggle: (open) => { state.settleOpen = open; } }));
+  return parts;
 }
 
 /** 提交時限的剩餘時間隨時間更新：只換掉那一行，不重畫。超過時限時重畫（按鈕變灰） */
@@ -1628,6 +1656,8 @@ function startQueue() {
 
 function startPolling() {
   poller?.stop();
+  // 房間已關閉：不再輪詢（第 10.10 節）
+  if (state.snap?.room?.status === 'closed') return;
   poller = api.createPoller({
     base: state.base,
     room: state.room,
@@ -1717,6 +1747,8 @@ function receive(data) {
   if (before?.room?.status === 'playing' && data.room?.status === 'reflecting') state.reflectView = 'settle';
   if (data.room?.status === 'playing') state.reflectView = null;
   state.snap = data;
+  // 房間已關閉：不再輪詢，改顯示旅程結束畫面（第 10.10 節）
+  if (data.room?.status === 'closed') poller?.stop();
   state.snapSig = contentSig(data);
   syncClock(data);
   saveSnapshot(data);
@@ -1870,6 +1902,7 @@ async function start() {
   state.base = resolved.url;
   state.custom = resolved.custom;
   api.deviceId(); // 第一次開啟計分頁時產生裝置代碼（第 12.3 節）
+  cleanupJourneys(); // 房間關閉超過 30 天的旅程與佇列（第 7.10 節第二點、D-192）
   registerOffline();
   // 黃色橫幅的門檻（分鐘）要定時檢查：佇列重試的間隔最長 60 秒，只靠狀態更新會晚出現
   // 預定結束的提醒也要隨時間更新分鐘數

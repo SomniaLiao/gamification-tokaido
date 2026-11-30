@@ -468,3 +468,18 @@ html[data-lang-mode="both"] .settle-table th > .t-ja:not(.t-same)::before { cont
 .reflect-saved { margin: 0.5rem 0 0; color: var(--c-chitose); font-weight: 700; }
 /* 同行者看到的記錄員草稿或送出的內容：保留換行，以 textContent 寫入 */
 .reflect-mirror { padding: 0.6rem 0.75rem; border: 1px dashed var(--c-rikyu); border-radius: 8px; background: var(--c-hakuji); white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3rem; }
+
+/* ---------- 旅程結束（第 10.10 節，P3-6） ---------- */
+.journey-end { margin: 1.25rem 0.75rem 0; }
+.journey-title { margin: 0 0 0.75rem; color: var(--c-tetsukon); font-size: 1.75rem; }
+.journey-score { display: flex; gap: 0.75rem; align-items: baseline; margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--c-shu); border-radius: 12px; background: var(--c-gofun); }
+.journey-score-label { color: var(--c-kurotsurubami); font-weight: 700; }
+.journey-score-value { color: var(--c-tetsukon); font-family: var(--font-code); font-size: 2.25rem; font-weight: 700; line-height: 1; }
+.journey-words { margin-top: 1.25rem; }
+.journey-h { margin: 0 0 0.4rem; color: var(--c-tetsukon); font-size: 1.125rem; }
+.journey-word-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0.9rem; padding: 0; list-style: none; }
+.journey-word-list li { display: inline-flex; gap: 0.4rem; align-items: baseline; padding: 0.25rem 0.65rem; border: 1px solid var(--c-rikyu); border-radius: 999px; background: var(--c-hakuji); }
+.journey-word-ja { color: var(--c-tetsukon); font-weight: 700; }
+.journey-word-zh { color: var(--c-kurotsurubami); font-size: 0.8125rem; }
+.journey-link { display: inline-block; }
+.journey-end + .settle-fold { margin-top: 1.5rem; margin-bottom: 2rem; }

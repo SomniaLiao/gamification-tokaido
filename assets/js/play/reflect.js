@@ -25,7 +25,8 @@ function bi(tag, text, vars, className) {
 function button(text, onClick, className = 'btn', disabled = false) {
   const b = el('button', className);
   b.type = 'button';
-  appendBilingual(b, text);
+  // 按鈕的雙語排成一行（.tl），與其他按鈕相同
+  b.append(bi('span', text, null, 'tl'));
   b.disabled = disabled;
   b.addEventListener('click', onClick);
   return b;
@@ -239,7 +240,7 @@ export function settleFold(strings, settleNode, { open, onToggle }) {
   const d = el('details', 'settle-fold');
   d.open = open;
   const sum = el('summary', 'settle-fold-sum');
-  appendBilingual(sum, strings['P-720']);
+  sum.append(bi('span', strings['P-720'], null, 'tl'));
   d.append(sum, settleNode);
   d.addEventListener('toggle', () => onToggle(d.open));
   return d;
