@@ -70,6 +70,7 @@ let qrDialog = null;  // 頁首的〔QR〕與放大畫面（D-151）
 let soundButton = null; // 頁首的「🔊 音效／🔇 靜音」（第 5.6 節第二點，D-169）
 let fxLayer = null;    // 遊戲中：浮出「+N 分」的外層（各組欄位每秒重畫，動畫放在這裡才不會被打斷，D-172）
 let barsHold = 0;     // 分數跳動中：這個時刻之前不重畫各組欄位
+let lastScorer = null; // 最後得分的組：分數以朱色顯示，保持到下一組得分（D-174）
 let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
 let feedTop = 0;      // 即時動態的捲動位置（0 為最上面）
 let feedAnchor = null; // 已往下捲時，正在看的那一行 { key, offset }：重畫後讓它留在原處（D-168）
@@ -325,7 +326,7 @@ function restoreFeed(clip) {
 function renderBars() {
   if (!game || !barsBox) return;
   if (Date.now() < barsHold) return; // 分數跳動中，稍後的讀取或每秒的更新再畫
-  const input = { game, data: state.data, snap: state.snap, live: state.live, now: Date.now() + state.clockOffset, offline: state.offline };
+  const input = { game, data: state.data, snap: state.snap, live: state.live, now: Date.now() + state.clockOffset, offline: state.offline, lastScorer };
   barsBox.replaceChildren(barsView(state.strings, input));
   const alerts = alertsView(state.strings, input);
   alertsBox.replaceChildren(...(alerts ? [alerts] : []));
@@ -499,6 +500,12 @@ function newRecordEffects(prevGame, prevSnap, oldPieces) {
   const ev = diffEvents(prevGame, game, prevSnap, state.snap, state.data);
   if (!ev) return;
   playSounds(ev);
+  if (ev.lastScorer) {
+    // 先換掉朱色的組再播動畫：分數跳動的元素就是新畫好的那一個
+    lastScorer = ev.lastScorer;
+    barsHold = 0;
+    renderBars();
+  }
   if (ev.gains.length) barsHold = Date.now() + 1600; // 分數跳動（1 秒）與底色（1.5 秒）播完之前不重畫各組欄位
   applyVisuals(state.strings, { route: main.querySelector('.host-route'), barsBox, layer: fxLayer }, ev, oldPieces);
 }
@@ -517,6 +524,7 @@ function pollError(res) {
 /** 換房間或回到輸入房間碼時：離開離線模式，清除輸入過的總分 */
 function resetOffline() {
   feedTop = 0; // 換房間時即時動態從最上面開始
+  lastScorer = null;
   feedAnchor = null;
   state.offline = false;
   state.lastOk = Date.now();

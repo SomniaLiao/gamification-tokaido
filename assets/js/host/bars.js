@@ -90,7 +90,7 @@ function lastTag(strings, last) {
  * 各組欄位。
  * data：{ souvenirs, meals }，其餘參數見 teamStatuses
  */
-export function barsView(strings, { game, data, snap, live, now, offline }) {
+export function barsView(strings, { game, data, snap, live, now, offline, lastScorer = null }) {
   const statuses = teamStatuses(game, { snap, live, now, offline });
   const rows = [...game.teams.values()].map((t, index) => ({ t, index, total: teamScore(game, t.team, data).total }));
   // 依總分排列，同分時依出發順序
@@ -112,7 +112,8 @@ export function barsView(strings, { game, data, snap, live, now, offline }) {
     // 不寫行內樣式（CSP 與規格書第 12.1 節第二點）
     fill.dataset.w = String(Math.round((total / max) * 20));
     track.append(fill);
-    const score = el('span', 'bar-score');
+    // 最後得分的組：分數以朱色顯示，保持到下一組得分（D-174）
+    const score = el('span', t.team === lastScorer ? 'bar-score is-last-scorer' : 'bar-score');
     score.textContent = String(total);
 
     const meta = el('span', 'bar-meta');

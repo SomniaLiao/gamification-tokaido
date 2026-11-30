@@ -30,6 +30,9 @@ export function diffEvents(prev, next, prevSnap, nextSnap, data) {
     const n = teamScore(next, t.team, data).total - before;
     if (n > 0) gains.push({ team: t.team, n });
   }
+  // 最後得分的組（D-174）：一次讀到好幾筆時，以序號最後、而且有得分的那一組為準
+  const gainTeams = new Set(gains.map((g) => g.team));
+  const lastScorer = [...fresh].sort((a, b) => a.seq - b.seq).reverse().find((r) => gainTeams.has(r.team))?.team ?? gains[0]?.team ?? null;
   const arrivals = moves.filter((r) => INN_RE.test(r.at)).map((r) => ({ team: r.team, inn: r.at }));
   const donated = moves.some((r) => r.body?.act?.donate);
   // 棋子移動：位置改變的組（作廢、修正位置也算）
@@ -40,7 +43,7 @@ export function diffEvents(prev, next, prevSnap, nextSnap, data) {
   }
   const turnBefore = currentTurn(prev);
   const turnAfter = currentTurn(next);
-  return { gains, arrivals, donated, moved, turnChanged: Boolean(turnAfter) && turnAfter !== turnBefore };
+  return { gains, lastScorer, arrivals, donated, moved, turnChanged: Boolean(turnAfter) && turnAfter !== turnBefore };
 }
 
 /**
@@ -114,7 +117,8 @@ function movePiece(route, stops, m, oldCenter) {
 // ---------- 得分與印章 ----------
 
 /**
- * 各組欄位的分數跳動，旁邊浮出「+N 分」後淡出（D-172）。
+ * 各組欄位的分數跳動，正上方浮出「+N 分」後淡出（D-172、D-174）。
+ * 「+N 分」放在分數的正上方（不跨到右欄的即時動態），朱色。
  * 各組欄位每秒重畫，所以「+N 分」放在不會重畫的外層（layer），位置以動畫的 transform 指定
  */
 function scoreFx(strings, barsBox, layer, gains) {
@@ -141,13 +145,15 @@ function scoreFx(strings, barsBox, layer, gains) {
     tag.setAttribute('aria-hidden', 'true'); // 分數本身已更新，報讀軟體不重複讀
     appendBilingual(tag, strings['P-308'], 'span', { n: g.n });
     layer.append(tag);
-    const x = r.right - base.left + 8;
-    const y = r.top - base.top;
+    // 分數的正上方：以分數的右緣對齊，往上移自己的高度（translate 的 -100%）
+    const x = r.right - base.left;
+    const y = r.top - base.top - 4;
+    const at = (dy) => `translate(${x}px, ${y + dy}px) translate(-100%, -100%)`;
     const anim = tag.animate([
-      { transform: `translate(${x}px, ${y + 10}px)`, opacity: 0 },
-      { transform: `translate(${x}px, ${y}px)`, opacity: 1, offset: 0.12 },
-      { transform: `translate(${x}px, ${y - 6}px)`, opacity: 1, offset: 0.8 },
-      { transform: `translate(${x}px, ${y - 22}px)`, opacity: 0 },
+      { transform: at(10), opacity: 0 },
+      { transform: at(0), opacity: 1, offset: 0.12 },
+      { transform: at(-6), opacity: 1, offset: 0.8 },
+      { transform: at(-20), opacity: 0 },
     ], { duration: 3000, easing: 'ease-out', fill: 'forwards' });
     anim.onfinish = () => tag.remove();
     anim.oncancel = () => tag.remove();
