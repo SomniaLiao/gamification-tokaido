@@ -413,3 +413,7 @@ html[data-lang-mode="both"] .ready-side .banner-settings .t-ja { font-size: 0.85
 .host-feed-inner > .host-section-title { flex: none; }
 .host-feed-inner > .feed-clip { flex: 1 1 auto; min-height: 0; }
 .host-feed-inner > .host-banners { flex: none; }
+/* 房間設定最多 7 行（變體全開、問句則數）時，1280×720 仍不需捲動 */
+.ready-side { gap: 0.45rem; }
+.ready-side .ready-room { font-size: clamp(3.25rem, 6.2vw, 5.5rem); }
+.ready-side .ready-joined .team-label { font-size: 1.25rem; }

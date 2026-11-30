@@ -338,6 +338,23 @@ function checkAllPrompts() {
   return { prompts: prompts, custom: count.custom, def: count.def, warn: count.warn };
 }
 
+/**
+ * 準備中的房間：「問句」分頁現況的自訂與網站預設則數（不顯示的不算）。
+ * 只讀取，不寫入狀態欄。主控頁「這個房間的設定」橫幅使用（規格書第 11.4 節、D-160）
+ */
+function countPromptsNow() {
+  const tb = readTable('問句');
+  const count = { custom: 0, default: 0 };
+  tb.rows.forEach(function (r) {
+    const id = String(r[tb.col['編號']]);
+    if (!PROMPT_DEFS.some(function (d) { return d.id === id; })) return;
+    const c = checkPrompt(String(r[tb.col['方式']]), r[tb.col['中文']], r[tb.col['日語']]);
+    if (c.use === 'custom') count.custom++;
+    else if (c.use === 'default') count.default++;
+  });
+  return count;
+}
+
 /** 檢查「問句」分頁的一列（onEdit 使用） */
 function checkPromptRow(sheet, row) {
   const tb = readTable('問句');
@@ -1234,6 +1251,8 @@ function statusFromRow(code, info) {
     // 準備中的房間還沒有複製設定，回傳「設定」分頁的現值，讓等待畫面可以先顯示規則
     settings: started ? info.settings : readSettings(false),
     prompts: started ? parseJson(r[c['問句']], {}) : {},
+    // 準備中的房間另附「問句」分頁現況的則數，遊戲開始後為 null（D-160）
+    promptCounts: started ? null : countPromptsNow(),
     plannedEnd: plannedEndIso(r[c['預定結束時刻']], info.plannedEndText),
     // 第一次開始的時刻。主控頁的「最後更新」在該組還沒有紀錄時從這裡起算（D-150）
     started: toIso(r[c['開始時間']]),
@@ -1325,6 +1344,7 @@ function rebuildSnapshot(code, st) {
     order: st.order,
     settings: st.settings,
     prompts: st.prompts,
+    promptCounts: st.promptCounts,
     plannedEnd: st.plannedEnd,
     started: st.started,
     reflectStart: st.reflectStart,
