@@ -7,7 +7,7 @@ import { appendBilingual } from '../i18n.js';
 import { teamScore } from '../game/score.js';
 import { currentTurn } from '../game/state.js';
 import { play } from '../sound.js';
-import { blink, bump, reducedMotion, stampDown } from '../motion.js';
+import { blink, bumpTwice, glow, reducedMotion, stampDown } from '../motion.js';
 
 const INN_RE = /^INN-[1-4]$/;
 
@@ -123,7 +123,18 @@ function scoreFx(strings, barsBox, layer, gains) {
   for (const g of gains) {
     const score = barsBox.querySelector(`.bar-row[data-team="${g.team}"] .bar-score`);
     if (!score) continue;
-    bump(score);
+    bumpTwice(score);
+    // 整列的底色閃一下：視線在路線上時也注意得到
+    const row = score.closest('.bar-row');
+    if (row) {
+      const flash = document.createElement('span');
+      flash.className = 'bar-flash';
+      flash.setAttribute('aria-hidden', 'true');
+      row.append(flash);
+      const a = glow(flash);
+      if (a) a.onfinish = () => flash.remove();
+      else flash.remove();
+    }
     const r = score.getBoundingClientRect();
     const tag = document.createElement('span');
     tag.className = 'score-float';
@@ -133,11 +144,11 @@ function scoreFx(strings, barsBox, layer, gains) {
     const x = r.right - base.left + 8;
     const y = r.top - base.top;
     const anim = tag.animate([
-      { transform: `translate(${x}px, ${y + 8}px)`, opacity: 0 },
-      { transform: `translate(${x}px, ${y}px)`, opacity: 1, offset: 0.2 },
-      { transform: `translate(${x}px, ${y - 4}px)`, opacity: 1, offset: 0.75 },
-      { transform: `translate(${x}px, ${y - 18}px)`, opacity: 0 },
-    ], { duration: 2400, easing: 'ease-out', fill: 'forwards' });
+      { transform: `translate(${x}px, ${y + 10}px)`, opacity: 0 },
+      { transform: `translate(${x}px, ${y}px)`, opacity: 1, offset: 0.12 },
+      { transform: `translate(${x}px, ${y - 6}px)`, opacity: 1, offset: 0.8 },
+      { transform: `translate(${x}px, ${y - 22}px)`, opacity: 0 },
+    ], { duration: 3000, easing: 'ease-out', fill: 'forwards' });
     anim.onfinish = () => tag.remove();
     anim.oncancel = () => tag.remove();
   }

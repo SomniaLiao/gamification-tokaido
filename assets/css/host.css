@@ -454,8 +454,12 @@ html[data-lang-mode="both"] .offline-table .team-label-name .t-ja { font-size: 0
 /* 浮出「+N 分」的外層：放在各組欄位與即時動態的外面，每秒重畫時不會被換掉。位置由動畫的 transform 決定 */
 .host-main { position: relative; }
 .host-fx { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: visible; pointer-events: none; }
-.score-float { position: absolute; top: 0; left: 0; color: var(--c-chitose); font-size: 1.5rem; font-weight: 700; line-height: 1; white-space: nowrap; opacity: 0; }
+.score-float { position: absolute; top: 0; left: 0; color: var(--c-chitose); font-size: 1.875rem; font-weight: 700; line-height: 1; white-space: nowrap; opacity: 0; }
 .score-float .t-ja { display: none; } /* 「＋N 分」與「＋N点」同義，投影時只留一個 */
 html[data-lang-mode="ja"] .score-float .t { display: none; }
 html[data-lang-mode="ja"] .score-float .t-ja { display: inline; }
 .bar-score { display: inline-block; } /* 跳動（transform）需要區塊 */
+/* 得分的組整列底色閃一下（D-172）：淡黃色，放在文字的後面，不擋操作 */
+.bar-row { position: relative; }
+.bar-row > :not(.bar-flash) { position: relative; z-index: 1; } /* 文字與長條在底色的上面 */
+.bar-flash { position: absolute; inset: -0.15rem -0.5rem; z-index: 0; border-radius: 8px; background: var(--c-torinoko); opacity: 0; pointer-events: none; }

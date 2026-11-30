@@ -499,7 +499,7 @@ function newRecordEffects(prevGame, prevSnap, oldPieces) {
   const ev = diffEvents(prevGame, game, prevSnap, state.snap, state.data);
   if (!ev) return;
   playSounds(ev);
-  if (ev.gains.length) barsHold = Date.now() + 800;
+  if (ev.gains.length) barsHold = Date.now() + 1600; // 分數跳動（1 秒）與底色（1.5 秒）播完之前不重畫各組欄位
   applyVisuals(state.strings, { route: main.querySelector('.host-route'), barsBox, layer: fxLayer }, ev, oldPieces);
 }
 

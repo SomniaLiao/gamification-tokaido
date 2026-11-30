@@ -57,6 +57,24 @@ export function stampDown(el, delay = 0) {
   ], { duration: 480, delay, easing: 'ease-in', fill: 'backwards' });
 }
 
+/** 主控頁的分數跳動：投影時要看得到，跳兩下（約 1 秒，D-172） */
+export function bumpTwice(el) {
+  return run(el, [
+    { transform: 'translateY(0) scale(1)' },
+    { transform: 'translateY(-0.3em) scale(1.25)', offset: 0.2 },
+    { transform: 'translateY(0) scale(1)', offset: 0.45 },
+    { transform: 'translateY(-0.18em) scale(1.12)', offset: 0.65 },
+    { transform: 'translateY(0) scale(1)' },
+  ], { duration: 1000, easing: 'ease-out' });
+}
+
+/** 列的底色閃一下（主控頁得分的組，D-172）。顏色由 CSS 的 .bar-flash 決定，這裡只改透明度 */
+export function glow(el) {
+  return run(el, [
+    { opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.55 }, { opacity: 0 },
+  ], { duration: 1500, easing: 'ease-out' });
+}
+
 /** 浮出後淡出（主控頁的「+N 分」，D-172）。動畫結束後由呼叫端移除元素 */
 export function floatOut(el, delay = 0) {
   return run(el, [
