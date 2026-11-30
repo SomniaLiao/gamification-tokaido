@@ -15,6 +15,8 @@ import { alertsView, barsView } from './bars.js';
 import { feedView } from './feed.js';
 import { bannersView, settingsBanner, variantNamesFrom } from './banners.js';
 import { offlineView } from './offline.js';
+import { createSoundButton } from '../sound.js';
+import { showStartScreen } from '../start-screen.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -64,6 +66,7 @@ let barsBox = null;  // 遊戲中：各組欄位的容器（每秒更新最後�
 let alertsBox = null; // 遊戲中：畫面高度不足時路線上方的彙整列（D-157）
 let bannersBox = null; // 遊戲中：橫幅（第 11.4 節），放在即時動態的上方
 let qrDialog = null;  // 頁首的〔QR〕與放大畫面（D-151）
+let soundButton = null; // 頁首的「🔊 音效／🔇 靜音」（第 5.6 節第二點，D-169）
 let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
 let feedTop = 0;      // 即時動態的捲動位置（0 為最上面）
 let feedAnchor = null; // 已往下捲時，正在看的那一行 { key, offset }：重畫後讓它留在原處（D-168）
@@ -116,7 +119,7 @@ function renderHead() {
   tools.className = 'host-tools';
   // 〔QR〕只在遊戲中顯示：讓晚到的組加入（D-151）
   if (status === 'playing') tools.append(qrDialog.button);
-  tools.append(langButton, settings.button);
+  tools.append(soundButton, langButton, settings.button);
   items.push(tools);
   head.replaceChildren(...items);
 }
@@ -524,6 +527,9 @@ async function start() {
   }
   setPageTitle(state.strings['UI-04']);
   langButton = createLangButton(state.strings['UI-08']);
+  soundButton = createSoundButton(state.strings);
+  // 「開始」畫面：每次載入都先顯示，按下時解鎖音效（D-170）。後面的畫面照常載入
+  showStartScreen(state.strings);
   try {
     // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供位置的名稱
     const [route, souvenirs, meals, guide, conceptData, promptData] = await Promise.all(

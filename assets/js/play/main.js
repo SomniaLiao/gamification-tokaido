@@ -11,6 +11,8 @@ import { buildState, currentTurn } from '../game/state.js';
 import { editInfo, repositionCheck, stopFull, supplementPlaces, targetsFor } from '../game/conditions.js';
 import { teamScore } from '../game/score.js';
 import { hintBar, routeMap, statsRow } from './map.js';
+import { createSoundButton } from '../sound.js';
+import { showStartScreen } from '../start-screen.js';
 import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from './action-card.js';
 import { confirmBox, menuBar, recordsPanel, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
@@ -92,6 +94,7 @@ let queue = null;
 let sent = [];
 let countdownTimer = null;
 let poller = null;
+let soundButton = null; // 頁首的「🔊 音效／🔇 靜音」（第 5.6 節第二點）
 let draftSender = null; // 記錄員的草稿同步（第 10.3 節）
 let lastDraft = 'null';  // 上一次交給 draftSender 的內容，沒有改變時不送
 let langButton = null;  // 〔文〕按鈕只建立一次，避免重複加上事件監聽
@@ -135,7 +138,7 @@ function renderHead() {
   }
   const tools = document.createElement('div');
   tools.className = 'play-tools';
-  tools.append(langButton);
+  tools.append(soundButton, langButton);
   row.append(tools);
 
   const rows = [row];
@@ -1501,6 +1504,10 @@ async function start() {
   }
   setPageTitle(state.strings['UI-03']);
   langButton = createLangButton(state.strings['UI-08']);
+  soundButton = createSoundButton(state.strings);
+  // 「開始」畫面放在加入流程的最前面（D-130）。不等它關閉：後面的資料與房間照常載入，
+  // 學生讀完說明按下〔開始〕時，畫面通常已經準備好了（D-170）
+  showStartScreen(state.strings);
   try {
     // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供名稱、要做的事、會話句
     const [route, souvenirs, meals, learn, guide, prompts] = await Promise.all(

@@ -360,3 +360,27 @@ html[data-lang-mode="both"] .banner-warn .t-ja { color: var(--c-binroji); }
   /* 計分頁的路線圖：自動捲到本組位置時不使用平滑捲動（D-145） */
   .route-scroll { scroll-behavior: auto; }
 }
+
+/* ---------- 「開始」畫面（第 5.6 節第四點，D-130、D-170） ---------- */
+/* 計分頁與主控頁共用。每次載入先顯示，按下〔開始〕時解鎖音效 */
+.start-screen {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+  box-shadow: 0 12px 40px rgb(23 24 75 / 0.35);
+}
+.start-screen::backdrop { background: rgb(23 24 75 / 0.6); }
+.start-screen-inner { display: grid; gap: 1.25rem; padding: 1.75rem 1.5rem 1.5rem; text-align: center; }
+.start-screen-title { margin: 0; color: var(--c-tetsukon); font-size: 1.5rem; }
+html[data-lang-mode="both"] .start-screen-title .t-ja { font-size: 1.0625rem; color: inherit; }
+.start-screen-text { margin: 0; text-align: left; line-height: 1.7; }
+.start-screen-btn { justify-self: center; min-width: 10rem; min-height: 52px; font-size: 1.125rem; }
+html[data-lang-mode="both"] .start-screen-btn .t-ja { color: inherit; }
+
+/* 頁首的「🔊 音效／🔇 靜音」（第 5.6 節第二點）：中日並列時上下兩行 */
+.sound-btn-label { display: grid; line-height: 1.25; }
+html[data-lang-mode="both"] .sound-btn .t-ja { margin-top: 0; color: inherit; font-size: 0.9em; }
