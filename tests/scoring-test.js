@@ -204,6 +204,12 @@ const CALLS = {
     const { snap, state } = stateOf(input, data);
     return conceptMod.innItems(state, snap.records, input.team, input.inn);
   },
+  /** 反思畫面的概念彙總：每列寫成「K02 ×2 段1,3」，未提示的加「 未提示」 */
+  reflectConcepts(input, data) {
+    const { snap, state } = stateOf(input, data);
+    return conceptMod.reflectConcepts(state, snap.records, input.team, { early: Boolean(input.early) })
+      .map((x) => `${x.concept} ×${x.count} 段${x.segs.join(',')}${x.shown ? '' : ' 未提示'}`);
+  },
   /** 問句：input.room 為房間的問句設定 */
   prompt(input, data) {
     const r = resolvePrompt(input.id, input.room, data.prompts.prompts);

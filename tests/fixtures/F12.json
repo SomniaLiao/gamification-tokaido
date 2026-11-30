@@ -1,0 +1,21 @@
+{
+ "id": "F12",
+ "title": "反思畫面的概念彙總：全部的段加總、在哪幾段遇到、旅館另列的兩項、K08 只在正常結束、未提示（D-188）",
+ "checks": [
+  {"label": "設定「關」：不列概念", "call": "reflectConcepts",
+   "input": {"records": [{"team": "mizu", "kind": "move", "at": "1-02", "body": {"gate": null, "act": {"donate": 1}}}], "settings": {"concepts": "off"}, "team": "mizu"},
+   "expect": []},
+  {"label": "提前結束：還沒到旅館的段直接併入，沒有 K08。同段沒顯示的 K02 標未提示", "call": "reflectConcepts",
+   "input": {"records": [{"team": "mizu", "kind": "move", "at": "1-02", "body": {"gate": null, "act": {"donate": 1}}}, {"team": "mizu", "kind": "move", "at": "1-07", "body": {"gate": null, "act": {}}}], "settings": {"concepts": "live"}, "team": "mizu", "early": true},
+   "expect": ["K02 ×1 段1 未提示", "K05 ×1 段1"]},
+  {"label": "設定「旅館整理」：不標未提示（D-179）", "call": "reflectConcepts",
+   "input": {"records": [{"team": "mizu", "kind": "move", "at": "1-02", "body": {"gate": null, "act": {"donate": 1}}}, {"team": "mizu", "kind": "move", "at": "1-07", "body": {"gate": null, "act": {}}}], "settings": {"concepts": "inn"}, "team": "mizu", "early": true},
+   "expect": ["K02 ×1 段1", "K05 ×1 段1"]},
+  {"label": "跨段加總：K02 三次（第 1、2 段），曾顯示過就不標未提示。到過第 1 間旅館加 K06。正常結束加 K08", "call": "reflectConcepts",
+   "input": {"records": [{"team": "mizu", "kind": "move", "at": "1-05", "body": {"gate": null, "act": {"value": 2}}}, {"team": "mizu", "kind": "move", "at": "INN-1", "body": {"gate": null, "act": {"meal": "skip"}}}, {"team": "mizu", "kind": "move", "at": "2-05", "body": {"gate": null, "act": {}}}], "settings": {"concepts": "live"}, "team": "mizu"},
+   "expect": ["K02 ×3 段1,2", "K06 ×1 段1", "K08 ×1 段4"]},
+  {"label": "最後抵達的組：旅館另列的最後一份 K01 與 K06 不標未提示", "call": "reflectConcepts",
+   "input": {"records": [{"team": "ki", "kind": "move", "at": "INN-1", "body": {"gate": null, "act": {"meal": "M01"}}}, {"team": "mizu", "kind": "move", "at": "INN-1", "body": {"gate": null, "act": {"meal": "M02"}}}, {"team": "hai", "kind": "move", "at": "INN-1", "body": {"gate": null, "act": {}}}], "settings": {"concepts": "live"}, "team": "hai", "early": true},
+   "expect": ["K01 ×1 段1", "K02 ×1 段1", "K06 ×1 段1"]}
+ ]
+}

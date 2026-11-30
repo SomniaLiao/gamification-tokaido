@@ -114,3 +114,42 @@ export function innItems(state, records, team, innId) {
   }
   return items;
 }
+
+/**
+ * 反思畫面的「這一局遇到的概念」（規格書第 10.9 節第二點第 3 列、第 8.9 節、D-188）。
+ * 把全部的段加總：依概念彙總次數，並列出在哪幾段遇到。
+ *   一、登記觸發的概念：每次觸發算 1 次。提前結束時，尚未到旅館的那一段也在 events 裡，直接併入
+ *   二、旅館小整理另列的 K06、K01：本組到過的每一間旅館各算一次（與小整理相同）
+ *   三、K08 演進性使用者介面：只在正常結束時列出，算在第 4 段
+ * shown：整局曾以即時標籤顯示過。設定為「旅館整理」時本來就沒有即時標籤，一律視為 true（D-179）。
+ *   K06、K01（旅館另列）與 K08 不出即時標籤，也一律為 true
+ * 回傳依概念編號排列的 [{ concept, count, segs: [段], shown }]。設定為「關」時回傳空陣列
+ */
+export function reflectConcepts(state, records, team, { early } = {}) {
+  if (state.settings.concepts === 'off') return [];
+  const live = state.settings.concepts === 'live';
+  const map = new Map();
+  const add = (k, seg, shown) => {
+    const it = map.get(k) ?? { concept: k, count: 0, segs: new Set(), shown: false };
+    it.count += 1;
+    it.segs.add(seg);
+    it.shown = it.shown || shown;
+    map.set(k, it);
+  };
+  const result = concepts(state);
+  for (const ev of result.events) {
+    if (ev.team !== team) continue;
+    for (const k of ev.concepts) add(k, ev.seg, !live || ev.live === k);
+  }
+  // 本組到過的旅館（第 1 至 4 間）：小整理另列的兩項
+  const t = state.teams.get(team);
+  const inns = new Set((t ? t.history : []).map((h) => h.at).filter((at) => /^INN-[1-4]$/.test(at)));
+  for (const inn of [...inns].sort()) {
+    const seg = Number(inn.slice(4));
+    for (const k of innItems(state, records, team, inn)) add(k, seg, true);
+  }
+  if (!early) add('K08', 4, true);
+  return [...map.values()]
+    .sort((a, b) => a.concept.localeCompare(b.concept))
+    .map((x) => ({ concept: x.concept, count: x.count, segs: [...x.segs].sort((a, b) => a - b), shown: x.shown }));
+}
