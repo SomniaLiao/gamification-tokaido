@@ -5,6 +5,7 @@
 import { appendBilingual, attributeText } from '../i18n.js';
 import { teamScore } from '../game/score.js';
 import { teamLabel } from '../play/join.js';
+import { turnOf } from './board.js';
 
 // 同一段中修改、補登、修正位置、錢幣調整達到這個筆數時顯示需要協助（第 8.8 節第七點、D-62）
 const HELP_CORRECTIONS = 3;
@@ -53,7 +54,10 @@ export function barsView(strings, { game, data, snap, live, now }) {
   // 依總分排列，同分時依出發順序
   rows.sort((a, b) => b.total - a.total || a.index - b.index);
   const max = Math.max(1, ...rows.map((r) => r.total));
+  // 房間還沒開始時 started 為空值，這時不顯示最後更新（D-155）
   const started = Date.parse(snap.room.started ?? '');
+  // 只有輪到的組超過門檻時改為深緋色：等待中的組沒有新紀錄是正常的（D-156）
+  const turn = turnOf(game);
 
   const list = el('ul', 'bars');
   for (const { t, total } of rows) {
@@ -81,11 +85,11 @@ export function barsView(strings, { game, data, snap, live, now }) {
     if (live.editing?.[t.team]) meta.append(tag(strings, 'H-310', 'flag-editing'));
     if (needsHelp(game, t)) meta.append(tag(strings, 'H-311', 'flag-help'));
 
-    // 最後更新：從該組最後一筆紀錄起算，還沒有紀錄時從遊戲的開始時間起算（D-150）
+    // 最後更新：從該組最後一筆紀錄起算，還沒有紀錄時從遊戲的開始時間起算（D-150、D-155）
     const last = lastRecordTime(snap.records ?? [], t.team) ?? (Number.isFinite(started) ? started : null);
     if (last !== null) {
       const seconds = Math.max(0, Math.floor((now - last) / 1000));
-      const late = seconds >= (settings.bannerMinutes ?? 2) * 60;
+      const late = t.team === turn && seconds >= (settings.bannerMinutes ?? 2) * 60;
       // 60 秒以內顯示秒數（H-312），超過時顯示分鐘數（H-315，無條件捨去）
       const text = seconds <= 60
         ? tag(strings, 'H-312', late ? 'is-late' : '', { seconds })
