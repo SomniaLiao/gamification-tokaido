@@ -232,3 +232,43 @@ html[data-lang-mode="both"] .host-lang legend .t-ja { font-weight: 400; }
 .host-lang .seg-option input:checked + span { background: var(--c-tetsukon); color: var(--c-kinari); font-weight: 700; }
 .host-lang .seg-option input:focus-visible + span { outline: 2px solid var(--c-ai); outline-offset: -4px; }
 .host-settings-close { justify-self: end; }
+
+/* ---------- 遊戲中：路線（P3-2，第 11.3 節第一點） ---------- */
+/* 主控頁只負責顯示：位置不是可以按的按鈕 */
+.host-route .stop-btn,
+.host-route .stop-branch { cursor: default; }
+/* 旅館下方的資訊排成直行：抵達順序的圓章、剩餘份數、祭り膳。下方多留空間 */
+.host-route .route { padding-bottom: 4.6rem; }
+.host-route .inn-info { display: grid; gap: 0.1rem; justify-items: center; }
+.inn-order { display: flex; gap: 0.15rem; }
+.inn-order .team-seal { font-size: 0.7rem; }
+/* 已經離開這間旅館的組：淡一些。目前在旅館的組維持原樣 */
+.inn-order .team-seal.is-left { opacity: 0.45; }
+.inn-meals,
+.inn-festival { white-space: nowrap; }
+html[data-lang-mode="both"] .inn-info .t { display: inline; }
+html[data-lang-mode="both"] .inn-info .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; }
+html[data-lang-mode="both"] .inn-info .t-ja { margin: 0; color: inherit; }
+/* 最後一份（P-372）：深緋色粗體，不只靠顏色 */
+.inn-meals.is-last { color: var(--c-kokihi); font-weight: 700; }
+.inn-festival { color: var(--c-tetsukon); font-weight: 700; }
+/* 停在関所的組：在関所圖示的下方直排。只占関所自己的那一欄，130% 時也不會碰到鄰近的位置 */
+.gate-seals { position: absolute; top: 1.75rem; left: 50%; display: flex; flex-direction: column; gap: 0.1rem; transform: translateX(-50%); }
+.gate-seals .team-seal { font-size: 0.6rem; }
+
+/* ---------- 出發順序（第 11.3 節第五點、D-57） ---------- */
+.host-order { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: center; padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--c-rikyu); background: var(--c-hakuji); }
+.host-order .host-section-title { margin: 0; }
+.host-order-lead { flex: 1 1 20rem; font-size: 1.125rem; line-height: 1.5; }
+html[data-lang-mode="both"] .host-order-lead .t-ja { font-size: 0.9375rem; }
+.host-order-list { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; padding: 0; list-style: none; counter-reset: order; }
+.host-order-list li { display: flex; gap: 0.4rem; align-items: center; counter-increment: order; font-size: 1.125rem; font-weight: 700; }
+/* 順序的數字：清單本身就是順序，數字幫助口頭說明「第幾個」 */
+.host-order-list li::before { content: counter(order) "."; color: var(--c-kurotsurubami); font-family: var(--font-code); font-weight: 400; }
+html[data-lang-mode="both"] .host-order-list .team-label-name .t-ja { font-size: 0.8125rem; font-weight: 400; }
+/* 每列兩端的旅館：資訊靠內側對齊，不超出畫面 */
+.host-route .stop:first-child .inn-info { left: 0; justify-items: start; transform: none; }
+.host-route .stop:last-child .inn-info { left: auto; right: 0; justify-items: end; transform: none; }
+/* 旅館下方的資訊放在分支圓點與下方圓章的高度之下，寬的文字不會蓋到鄰近位置的分支圓點與圓章 */
+.host-route .inn-info { top: 3.1rem; }
+.host-route .route { padding-bottom: 5.3rem; }

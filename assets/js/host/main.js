@@ -1,6 +1,6 @@
 // 主控頁 host.html 的進入點（規格書第 4.4、11 節）。
 // P3-1：輸入房間碼、〔⚙〕設定、準備中畫面（QR Code 與已加入的組）、頁首的房間狀態。
-// 遊戲中、反思中、已關閉的畫面在 P3-2 之後加入。
+// P3-2：遊戲中的路線、各組欄位、即時動態、橫幅。反思中、已關閉的畫面在 P3-5 之後加入。
 // 主控頁只負責顯示，不送出任何改變房間狀態的請求（D-39）
 
 import { createApi } from '../api.js';
@@ -10,6 +10,8 @@ import { readText, writeText, remove } from '../storage.js';
 import { notice, roomForm } from '../play/join.js';
 import { createSettings, savedHostApi } from './settings.js';
 import { joinUrl, readyView } from './ready.js';
+import { beforeFirstMove, boardView, orderView } from './board.js';
+import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
 const LOAD_ERROR = {
@@ -38,6 +40,7 @@ const state = {
   snap: null,        // 最新的快照（host 動作）
   roomError: null,   // E-201、E-202
   roomInput: '',     // 顯示錯誤後保留輸入的內容，不必重打
+  data: null,        // 遊戲資料：route、souvenirs、meals、locations（落腳地圖鑑的名稱）
 };
 let poller = null;
 let langButton = null;
@@ -119,11 +122,27 @@ function renderNotes() {
 
 // ---------- 畫面 ----------
 
-/** 畫面用到的資料：房間、狀態、伺服器網址、已加入的組 */
+/** 畫面用到的資料：房間、狀態、伺服器網址、已加入的組、紀錄的內容 */
 function currentKey() {
   const snap = state.snap;
   const teams = snap?.teams ? snap.teams.map((t) => `${t.team}:${t.joined}`).join(',') : '';
-  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams].join('|');
+  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams, recordsSig(snap)].join('|');
+}
+
+/**
+ * 紀錄與設定的雜湊：內容改變時才重畫（D-144 的做法）。
+ * 以內容判斷，不以版本號判斷，版本號沒有更新時內容改變也會重畫
+ */
+function recordsSig(snap) {
+  if (!snap || !snap.room) return '';
+  const text = JSON.stringify([snap.room.order, snap.room.settings, snap.records ?? []]);
+  // FNV-1a：簡單的字串雜湊，只用來比對是否相同
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${text.length}:${h.toString(16)}`;
 }
 
 function render() {
@@ -163,8 +182,23 @@ function renderBody() {
     redrawQr();
     return;
   }
-  // 遊戲中、反思中、已關閉的畫面在 P3-2 之後加入。P3-1 只在頁首顯示狀態
+  if (state.snap.room.status === 'playing') {
+    main.replaceChildren(...playingView());
+    return;
+  }
+  // 反思中、已關閉的畫面在 P3-5 之後加入。目前只在頁首顯示狀態
   main.replaceChildren();
+}
+
+/** 遊戲中：出發順序（第一筆移動之前）、路線 */
+function playingView() {
+  const s = state.strings;
+  const snap = state.snap;
+  const game = buildState({ room: snap.room, teams: snap.teams ?? [], records: snap.records ?? [] }, state.data);
+  const parts = [];
+  if (beforeFirstMove(snap.records ?? [])) parts.push(orderView(s, game.order));
+  parts.push(boardView(s, state.data, game));
+  return parts;
 }
 
 // ---------- 流程 ----------
@@ -263,6 +297,24 @@ async function start() {
   }
   setPageTitle(state.strings['UI-04']);
   langButton = createLangButton(state.strings['UI-08']);
+  try {
+    // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供位置的名稱
+    const [route, souvenirs, meals, guide] = await Promise.all(
+      ['route', 'souvenirs', 'meals', 'guide'].map((n) => loadJson(`content/${n}.json`)));
+    const locations = [];
+    const walk = (o) => {
+      if (Array.isArray(o)) o.forEach(walk);
+      else if (o && typeof o === 'object') {
+        if (o.type === 'location') locations.push(o);
+        else Object.values(o).forEach(walk);
+      }
+    };
+    walk(guide);
+    state.data = { route, souvenirs, meals, locations };
+  } catch {
+    showLoadError();
+    return;
+  }
   try {
     state.configUrl = safeAppsScriptUrl((await loadJson('content/config.json')).apiUrl);
   } catch {
