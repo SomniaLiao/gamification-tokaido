@@ -106,8 +106,9 @@ function renderNotes() {
   const narrow = notice(s, ['H-109'], 'info');
   narrow.classList.add('host-narrow');
   list.push(narrow);
-  // 沒有可用的伺服器網址：計分與主控畫面都無法使用（UI-31）
-  if (!baseUrl()) list.push(notice(s, ['UI-31'], 'warn'));
+  // 沒有可用的伺服器網址（config.json 沒有網址，也沒有貼上其他網址）：請教師按〔⚙〕貼上網址（H-110，D-148）。
+  // 頁首的〔⚙〕不受影響，照常可以操作
+  if (!baseUrl()) list.push(notice(s, ['H-110'], 'warn'));
   // 主控頁只負責顯示（H-108，D-39）：常駐在頁首下方
   const role = document.createElement('p');
   role.className = 'host-role';
@@ -176,7 +177,7 @@ async function enterRoom(code) {
     render();
     return;
   }
-  if (!baseUrl()) return; // 沒有伺服器時無法確認房間（頁首下方已顯示 UI-31）
+  if (!baseUrl()) return; // 沒有伺服器時無法確認房間（頁首下方已顯示 H-110）
   state.roomError = null;
   state.room = code;
   state.snap = null;
