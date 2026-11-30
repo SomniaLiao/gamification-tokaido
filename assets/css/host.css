@@ -266,6 +266,11 @@ html[data-lang-mode="both"] .host-order-lead .t-ja { font-size: 0.9375rem; }
 /* 順序的數字：清單本身就是順序，數字幫助口頭說明「第幾個」 */
 .host-order-list li::before { content: counter(order) "."; color: var(--c-kurotsurubami); font-family: var(--font-code); font-weight: 400; }
 html[data-lang-mode="both"] .host-order-list .team-label-name .t-ja { font-size: 0.8125rem; font-weight: 400; }
+/* 最先出發的組與「排在最後的組最先出發」：深緋色加粗（D-173）。白磁的底上對比 5.5 以上 */
+.host-order-key { color: var(--c-kokihi); font-weight: 700; }
+.host-order-list li.is-first-mover { padding: 0.1rem 0.6rem; border: 2px solid var(--c-kokihi); border-radius: 999px; color: var(--c-kokihi); }
+html[data-lang-mode="both"] .host-order-list li.is-first-mover .t-ja { color: inherit; }
+.host-order-list li.is-first-mover::before { color: inherit; font-weight: 700; }
 /* 每列兩端的旅館：資訊靠內側對齊，不超出畫面 */
 .host-route .stop:first-child .inn-info { left: 0; justify-items: start; transform: none; }
 .host-route .stop:last-child .inn-info { left: auto; right: 0; justify-items: end; transform: none; }

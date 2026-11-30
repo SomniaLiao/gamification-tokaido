@@ -176,12 +176,23 @@ export function orderView(strings, order) {
   appendBilingual(h, strings['P-118']);
   const lead = el('p', 'host-order-lead');
   appendBilingual(lead, strings['H-207']);
+  // 「排在最後的組最先出發」（H-207 的第二句）以醒目的顏色加粗（D-173）。
+  // 文字不改，只在第一個句號之後切開，後半放進 <strong>。中日文各自切，以 textContent 寫入
+  for (const span of lead.querySelectorAll('.t, .t-ja')) {
+    const text = span.textContent;
+    const cut = text.indexOf('。') + 1;
+    if (cut <= 0 || cut >= text.length) continue;
+    const strong = el('strong', 'host-order-key');
+    strong.textContent = text.slice(cut);
+    span.replaceChildren(document.createTextNode(text.slice(0, cut)), strong);
+  }
   const list = el('ol', 'host-order-list');
-  for (const team of order) {
-    const li = el('li');
+  order.forEach((team, i) => {
+    // 最先出發的組（順序的最後一組）以醒目的顏色標示（D-173）
+    const li = el('li', i === order.length - 1 ? 'is-first-mover' : '');
     li.append(teamLabel(strings, team));
     list.append(li);
-  }
+  });
   box.append(h, lead, list);
   return box;
 }
