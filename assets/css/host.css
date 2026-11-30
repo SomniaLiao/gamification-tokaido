@@ -444,3 +444,13 @@ html[data-lang-mode="both"] .offline-table .team-label-name .t-ja { font-size: 0
   border: 2px solid var(--c-rikyu); border-radius: 4px;
 }
 .offline-input:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; border-color: var(--c-ai); }
+
+/* ---------- 得分與棋子的動畫（P3-3 第 3 段，D-172） ---------- */
+/* 浮出「+N 分」的外層：放在各組欄位與即時動態的外面，每秒重畫時不會被換掉。位置由動畫的 transform 決定 */
+.host-main { position: relative; }
+.host-fx { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: visible; pointer-events: none; }
+.score-float { position: absolute; top: 0; left: 0; color: var(--c-chitose); font-size: 1.5rem; font-weight: 700; line-height: 1; white-space: nowrap; opacity: 0; }
+.score-float .t-ja { display: none; } /* 「＋N 分」與「＋N点」同義，投影時只留一個 */
+html[data-lang-mode="ja"] .score-float .t { display: none; }
+html[data-lang-mode="ja"] .score-float .t-ja { display: inline; }
+.bar-score { display: inline-block; } /* 跳動（transform）需要區塊 */

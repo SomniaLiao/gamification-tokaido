@@ -17,6 +17,7 @@ import { bannersView, settingsBanner, variantNamesFrom } from './banners.js';
 import { offlineView } from './offline.js';
 import { createSoundButton } from '../sound.js';
 import { showStartScreen } from '../start-screen.js';
+import { applyVisuals, blinkTurn, capturePieces, diffEvents, playSounds } from './effects.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -67,6 +68,8 @@ let alertsBox = null; // 遊戲中：畫面高度不足時路線上方的彙整�
 let bannersBox = null; // 遊戲中：橫幅（第 11.4 節），放在即時動態的上方
 let qrDialog = null;  // 頁首的〔QR〕與放大畫面（D-151）
 let soundButton = null; // 頁首的「🔊 音效／🔇 靜音」（第 5.6 節第二點，D-169）
+let fxLayer = null;    // 遊戲中：浮出「+N 分」的外層（各組欄位每秒重畫，動畫放在這裡才不會被打斷，D-172）
+let barsHold = 0;     // 分數跳動中：這個時刻之前不重畫各組欄位
 let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
 let feedTop = 0;      // 即時動態的捲動位置（0 為最上面）
 let feedAnchor = null; // 已往下捲時，正在看的那一行 { key, offset }：重畫後讓它留在原處（D-168）
@@ -184,6 +187,7 @@ function renderBody() {
   alertsBox = null;
   bannersBox = null;
   feedClip = null;
+  fxLayer = null;
   if (!state.room) {
     const form = roomForm(s, { value: state.roomInput, error: state.roomError, onSubmit: enterRoom });
     form.panel.classList.add('host-join');
@@ -223,6 +227,8 @@ function renderBody() {
     main.replaceChildren(...playingView());
     // 放進頁面之後才能設定捲動位置
     if (feedClip) restoreFeed(feedClip);
+    // 輪到的組的棋子外框閃動（第 11.3 節第四點）
+    blinkTurn(main.querySelector('.host-route'));
     return;
   }
   // 反思中、已關閉的畫面在 P3-5 之後加入。目前只在頁首顯示狀態
@@ -275,7 +281,10 @@ function playingView() {
   feedInner.className = 'host-feed-inner';
   feedInner.append(bannersBox, feedTitle, feedScroll);
   feedBox.append(feedInner);
-  lower.append(barsBox, feedBox);
+  fxLayer = document.createElement('div');
+  fxLayer.className = 'host-fx';
+  fxLayer.setAttribute('aria-hidden', 'true');
+  lower.append(barsBox, feedBox, fxLayer);
   parts.push(lower);
   renderBars();
   return parts;
@@ -315,6 +324,7 @@ function restoreFeed(clip) {
 /** 各組欄位與彙整列：資料改變時與每秒（最後更新的秒數）重畫，只換掉這兩區 */
 function renderBars() {
   if (!game || !barsBox) return;
+  if (Date.now() < barsHold) return; // 分數跳動中，稍後的讀取或每秒的更新再畫
   const input = { game, data: state.data, snap: state.snap, live: state.live, now: Date.now() + state.clockOffset, offline: state.offline };
   barsBox.replaceChildren(barsView(state.strings, input));
   const alerts = alertsView(state.strings, input);
@@ -469,9 +479,28 @@ function receive(data) {
     renderBars();
     return;
   }
+  const prevGame = game;
+  const prevSnap = state.snap;
   state.snap = data;
-  if (currentKey() !== viewKey) render();
-  else renderBars();
+  if (currentKey() !== viewKey) {
+    // 重畫之前記下棋子的位置：重畫後從舊位置沿路線移動到新位置
+    const oldPieces = prevGame ? capturePieces(main.querySelector('.host-route'), [...prevGame.teams.keys()]) : new Map();
+    render();
+    newRecordEffects(prevGame, prevSnap, oldPieces);
+  } else renderBars();
+}
+
+/**
+ * 新增的紀錄帶來的音效與動畫（D-171、D-172）。
+ * 載入後的第一份快照（之前沒有遊戲狀態）、離線中、不是遊戲中時不觸發
+ */
+function newRecordEffects(prevGame, prevSnap, oldPieces) {
+  if (!prevGame || !prevSnap || !game || state.offline) return;
+  const ev = diffEvents(prevGame, game, prevSnap, state.snap, state.data);
+  if (!ev) return;
+  playSounds(ev);
+  if (ev.gains.length) barsHold = Date.now() + 800;
+  applyVisuals(state.strings, { route: main.querySelector('.host-route'), barsBox, layer: fxLayer }, ev, oldPieces);
 }
 
 function pollError(res) {
