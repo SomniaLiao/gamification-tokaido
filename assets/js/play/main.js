@@ -21,7 +21,11 @@ import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { hideConceptLabel, showConceptLabel } from './concept-label.js';
 import { awardNamesFrom, isEarly, settleView } from './settle.js';
 import { settle } from '../game/score.js';
-import { concepts } from '../game/concepts.js';
+import { concepts, reflectConcepts } from '../game/concepts.js';
+import { reflectPrompts } from '../prompts.js';
+import {
+  REFLECT_MAX, charCount, countLine, createReflectInput, deadlineLine, reflectView, settleFold, startReflectButton,
+} from './reflect.js';
 import { saveJourney } from './journey.js';
 import { claimPanel, handoverCode, handoverPanel, orphanPanel, takeoverBox } from './handover.js';
 
@@ -92,6 +96,14 @@ const state = {
   sendFailed: false,   // 這個頁面送出紀錄失敗過（重試或伺服器忙碌），佇列送完時重設
   snapSig: '',         // 快照內容的雜湊（D-144），判斷內容是否改變
   clockOffset: 0,      // 伺服器時間 − 這台裝置的時間（毫秒），預定結束的提醒以伺服器時間計算
+  // ---------- 反思（P3-6、第 10.9 節） ----------
+  reflectView: null,   // 'settle'：看到房間轉為反思中的當下，先顯示結算。其他時候為反思畫面（D-185）
+  settleOpen: false,   // 反思畫面最上方的「本局結果」是否展開
+  reflectDirty: false, // 輸入框有還沒送出的修改
+  reflectBusy: false,  // 送出中
+  reflectError: null,  // 送出失敗的訊息編號
+  composing: false,    // 輸入法組字中：不重畫
+  renderLater: false,  // 組字中有重畫的需要，組字結束後補畫
 };
 // 連續這麼久所有請求都失敗時進入離線模式（第 10.5 節）
 const OFFLINE_MS = 60000;
@@ -105,6 +117,7 @@ let draftSender = null; // 記錄員的草稿同步（第 10.3 節）
 let lastDraft = 'null';  // 上一次交給 draftSender 的內容，沒有改變時不送
 let langButton = null;  // 〔文〕按鈕只建立一次，避免重複加上事件監聽
 let viewKey = '';       // 畫面上用到的資料，沒有改變時不重畫（避免搶走焦點）
+let reflectInput = null; // 反思的輸入框：只建立一次，重畫時放回同一個元素，輸入的文字不會消失
 
 // ---------- 讀取 ----------
 
@@ -238,6 +251,11 @@ function say(ids, kind = 'warn', vars) {
  * 輪詢更新畫面時不打斷正在輸入的欄位（D-144）。選單、小整理等打開的狀態存在 state 中，重畫後照樣打開
  */
 function render() {
+  // 輸入法組字中換掉畫面會打斷組字：等組字結束再畫
+  if (state.composing) {
+    state.renderLater = true;
+    return;
+  }
   const keep = captureFocus();
   const y = window.scrollY;
   renderView();
@@ -321,8 +339,15 @@ function renderView() {
     main.replaceChildren(...parts);
     return;
   }
-  if (room.status === 'reflecting' || room.status === 'closed') {
-    // 結算畫面（第 10.8 節第三、四點）。已關閉的房間也顯示結果（D-184）
+  if (room.status === 'reflecting') {
+    // 反思中：轉為反思中的當下先顯示結算，按〔開始反思〕進入反思畫面（第 10.9 節第一點）
+    hideConceptLabel();
+    parts.push(...reflectingView());
+    main.replaceChildren(...parts);
+    return;
+  }
+  if (room.status === 'closed') {
+    // 已關閉的房間也顯示結果，不放〔開始反思〕（D-184）
     hideConceptLabel();
     parts.push(settleScreen());
     main.replaceChildren(...parts);
@@ -361,6 +386,179 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) syncDraft();
 });
+
+// ---------- 反思（第 10.9 節、P3-6） ----------
+
+function reflectMode() {
+  return state.snap?.room?.reflectMode === 'individual' ? 'individual' : 'group';
+}
+
+/** 這台裝置可以輸入：個人模式的每台裝置、小組模式的記錄員（第 10.9 節第三、四點） */
+function canWrite() {
+  return reflectMode() === 'individual' || state.role === 'recorder';
+}
+
+function serverNow() {
+  return Date.now() + state.clockOffset;
+}
+
+function reflectOver() {
+  const end = Date.parse(state.snap?.room?.deadline ?? '');
+  return Number.isFinite(end) && end <= serverNow();
+}
+
+/** 記錄員的草稿中的反思（小組模式，第 10.3 節第四點）。來自網路，先確認格式 */
+function draftReflectText() {
+  const body = state.snap?.draft?.body;
+  return body && body.mode === 'reflect' && typeof body.text === 'string' ? body.text : null;
+}
+
+/** 反思的輸入框：第一次需要時建立。之前送出過時放入送出的內容，小組模式另可接續伺服器上的草稿 */
+function reflectInputFor() {
+  if (!reflectInput) {
+    reflectInput = createReflectInput({
+      onInput: onReflectInput,
+      onComposition: (on) => {
+        state.composing = on;
+        if (!on && state.renderLater) {
+          state.renderLater = false;
+          render();
+        }
+      },
+    });
+  }
+  // 還沒輸入過：帶入伺服器上的內容（送出過的反思，或重新整理前記錄員的草稿）
+  if (!state.reflectDirty && !reflectInput.value) {
+    const saved = state.snap.reflection?.text ?? (reflectMode() === 'group' ? draftReflectText() : null);
+    if (saved) reflectInput.value = saved;
+  }
+  return reflectInput;
+}
+
+function onReflectInput(text) {
+  state.reflectDirty = true;
+  // 字數就地更新，不重畫整個畫面
+  document.getElementById('reflect-count')?.replaceWith(countLine(state.strings, charCount(text)));
+  if (state.reflectError === 'E-603' || state.reflectError === 'E-403') {
+    state.reflectError = null;
+    document.querySelector('.reflect-error')?.remove();
+  }
+  // 小組模式：記錄員的輸入以草稿同步給同行者（第 10.9 節第三點）
+  if (reflectMode() === 'group' && state.role === 'recorder' && draftSender) {
+    const body = { mode: 'reflect', text };
+    lastDraft = JSON.stringify(body);
+    draftSender.update(body);
+  }
+}
+
+// reflect 的錯誤 → 畫面的文字（第 10.9 節第七點）。其他（連線失敗等）為 E-602，文字保留在輸入框
+const REFLECT_ERRORS = { deadline: 'E-601', too_long: 'E-403', closed: 'E-203', token_invalid: 'E-301' };
+
+async function submitReflect() {
+  if (state.reflectBusy || !reflectInput) return;
+  const text = reflectInput.value;
+  if (!text.trim()) {
+    state.reflectError = 'E-603';
+    render();
+    return;
+  }
+  if (charCount(text) > REFLECT_MAX) {
+    state.reflectError = 'E-403';
+    render();
+    return;
+  }
+  const individual = reflectMode() === 'individual';
+  state.reflectBusy = true;
+  state.reflectError = null;
+  render();
+  // 個人模式以裝置代碼，小組模式以記錄員的身分字串（D-84）
+  const res = await api.reflect(state.base, state.room, state.team, text, individual ? null : state.token);
+  state.reflectBusy = false;
+  if (res.ok) {
+    // 下一次讀取前先顯示「已送出」或「已更新」
+    const old = state.snap.reflection;
+    const time = res.data && res.data.time ? res.data.time : new Date(serverNow()).toISOString();
+    state.snap.reflection = { text, first: old?.first ?? time, last: time, edits: old ? (Number(old.edits) || 0) + 1 : 0 };
+    state.reflectDirty = false;
+    if (!individual && draftSender) {
+      draftSender.update(null); // 送出後清掉草稿，同行者改看送出的內容
+      lastDraft = 'null';
+    }
+  } else {
+    state.reflectError = REFLECT_ERRORS[res.code] ?? 'E-602';
+  }
+  render();
+}
+
+/** 反思中的畫面：結算（當下）或反思畫面（結算收合在最上方） */
+function reflectingView() {
+  const s = state.strings;
+  const settleNode = settleScreen();
+  if (state.reflectView === 'settle') {
+    settleNode.append(startReflectButton(s, () => {
+      state.reflectView = 'reflect';
+      render();
+      window.scrollTo(0, 0);
+    }));
+    return [settleNode];
+  }
+  const parts = [settleFold(s, settleNode, { open: state.settleOpen, onToggle: (open) => { state.settleOpen = open; } })];
+  const recorder = state.role === 'recorder';
+  const group = reflectMode() === 'group';
+  if (state.mode === 'handover' && recorder) {
+    parts.push(handoverPanel(s, { code: state.handCode, onClose: exitMode }));
+  } else if (state.mode === 'claim' && !recorder) {
+    parts.push(claimView());
+  } else if (group && !recorder && takeoverOpen()) {
+    // 小組模式：記錄員超過接手門檻沒有聯繫時可以接手（課後只剩同行者時也一樣）
+    parts.push(takeoverBox(s, { seconds: takeoverLimit(), busy: state.busy, error: state.takeoverError, onTakeover: submitTakeover }));
+  }
+  const game = buildState({ room: state.snap.room, teams: state.snap.teams, records: state.snap.records }, state.data);
+  const writer = canWrite();
+  parts.push(reflectView(s, {
+    mode: reflectMode(),
+    writer,
+    deadline: state.snap.room.deadline ?? null,
+    serverNow: serverNow(),
+    concepts: reflectConcepts(game, state.snap.records, state.team, { early: isEarly(game) }),
+    conceptData: state.data.concepts,
+    prompts: reflectPrompts(state.snap.room.prompts, state.data.prompts),
+    input: writer ? reflectInputFor() : null,
+    reflection: state.snap.reflection ?? null,
+    companionText: writer ? null : draftReflectText(),
+    busy: state.reflectBusy,
+    error: state.reflectError,
+    over: reflectOver(),
+    onSubmit: submitReflect,
+  }));
+  parts.push(reflectMenu());
+  return parts;
+}
+
+/** 反思中的選單：記錄員為交接，小組模式的同行者為「我來當記錄員」，都附遊戲說明 */
+function reflectMenu() {
+  const items = [];
+  if (state.role === 'recorder') items.push({ id: 'P-224', onClick: startHandover });
+  else if (reflectMode() === 'group') items.push({ id: 'P-225', onClick: startClaim });
+  items.push({ id: 'UI-19', href: 'index.html' });
+  return menuBar(state.strings, {
+    open: state.menuOpen,
+    onToggle: () => { state.menuOpen = !state.menuOpen; render(); },
+    disabled: false,
+    reasonText: null,
+    items,
+  });
+}
+
+/** 提交時限的剩餘時間隨時間更新：只換掉那一行，不重畫。超過時限時重畫（按鈕變灰） */
+function tickDeadline() {
+  if (state.snap?.room?.status !== 'reflecting') return;
+  const line = document.getElementById('reflect-deadline');
+  if (!line) return;
+  const next = deadlineLine(state.strings, state.snap.room.deadline ?? null, serverNow());
+  if (next.classList.contains('is-over') !== line.classList.contains('is-over')) render();
+  else line.replaceWith(next);
+}
 
 // ---------- 遊戲中（第 10.6 節） ----------
 
@@ -481,24 +679,7 @@ function playView() {
   }
   // 同行者：輸入交接碼（第 10.4 節第一點）
   if (state.mode === 'claim' && !recorder) {
-    parts.push(claimPanel(s, {
-      value: state.claimValue,
-      error: state.claimError,
-      busy: state.busy,
-      onInput: (v) => {
-        const wasReady = /^\d{4}$/.test(state.claimValue);
-        state.claimValue = v;
-        // 按鈕的可按狀態改變時才重畫，避免每打一個字就重建輸入框。
-        // 鎖定的說明（E-303）保留到下一次回應，老師解除後可以直接重試
-        const keep = state.claimError && state.claimError.id === 'E-303';
-        if (wasReady !== /^\d{4}$/.test(v) || (state.claimError && !keep)) {
-          if (!keep) state.claimError = null;
-          render();
-        }
-      },
-      onSubmit: submitClaim,
-      onCancel: exitMode,
-    }));
+    parts.push(claimView());
     parts.push(companionMenu());
     return parts;
   }
@@ -751,6 +932,28 @@ function recordRows(game) {
         void: Boolean(r.void),
       };
     });
+}
+
+/** 同行者：輸入交接碼的畫面（遊戲中與反思中共用） */
+function claimView() {
+  return claimPanel(state.strings, {
+    value: state.claimValue,
+    error: state.claimError,
+    busy: state.busy,
+    onInput: (v) => {
+      const wasReady = /^\d{4}$/.test(state.claimValue);
+      state.claimValue = v;
+      // 按鈕的可按狀態改變時才重畫，避免每打一個字就重建輸入框。
+      // 鎖定的說明（E-303）保留到下一次回應，老師解除後可以直接重試
+      const keep = state.claimError && state.claimError.id === 'E-303';
+      if (wasReady !== /^\d{4}$/.test(v) || (state.claimError && !keep)) {
+        if (!keep) state.claimError = null;
+        render();
+      }
+    },
+    onSubmit: submitClaim,
+    onCancel: exitMode,
+  });
 }
 
 function startClaim() {
@@ -1351,6 +1554,10 @@ async function chooseTeam(team, attempt = 0) {
 /** 同行者改選組別（P-123） */
 function changeTeam() {
   hideConceptLabel();
+  // 反思的輸入框屬於原本的組
+  reflectInput = null;
+  state.reflectDirty = false;
+  state.reflectError = null;
   remove('local', `tkd.team.${state.room}`);
   state.team = null;
   state.role = null;
@@ -1428,6 +1635,8 @@ function startPolling() {
     role: state.role === 'recorder' ? 'recorder' : 'companion',
     getToken: () => state.token,
     isReflecting: () => state.snap?.room?.status === 'reflecting',
+    // 個人模式：記錄員也以裝置代碼讀取，才讀得到本裝置的反思（D-193）
+    readByDevice: () => state.snap?.room?.status === 'reflecting' && reflectMode() === 'individual',
     onData: receive,
     onError: pollError,
   });
@@ -1448,6 +1657,13 @@ function currentKey() {
     const orphanKey = state.role === 'recorder' ? state.orphans.map((o) => o && o.id).filter((id) => !state.orphanHandled.has(id)).join(',') : '';
     // 以資料內容（雜湊）判斷，不以版本號判斷：版本號沒有更新時，內容改變也會重畫（D-144）
     return `${snap.room.status}|${state.snapSig}|${queue ? queue.pending().length : 0}|${sent.length}|${draftTime}|${over}|${orphanKey}`;
+  }
+  // 反思中：本組或本裝置的反思、同行者看的草稿與能否接手
+  if (snap.room.status === 'reflecting' && state.team) {
+    const r = snap.reflection ? `${snap.reflection.last}:${snap.reflection.edits}` : '';
+    const draftTime = canWrite() || state.mode === 'claim' ? '' : (snap.draft?.time ?? '');
+    const over = state.role === 'recorder' ? '' : String(takeoverOpen());
+    return `reflecting|${state.snapSig}|${r}|${draftTime}|${over}|${state.role}`;
   }
   const teams = snap.teams.map((t) => `${t.team}:${t.joined}:${t.recorderIdle === null ? 0 : 1}`).join(',');
   return [snap.room.status, snap.room.order.join(','), teams, state.snapSig].join('|');
@@ -1496,6 +1712,10 @@ function receive(data) {
   const before = state.snapCached ? null : state.snap;
   state.snapCached = false;
   const wasMyTurn = before ? myTurnNow() : true;
+  // 看到房間從遊戲中變成反思中的當下：先顯示結算（第 10.9 節第一點）。
+  // 只比較兩份伺服器的快照，載入後的第一份或本機存下的快照不算（D-185）
+  if (before?.room?.status === 'playing' && data.room?.status === 'reflecting') state.reflectView = 'settle';
+  if (data.room?.status === 'playing') state.reflectView = null;
   state.snap = data;
   state.snapSig = contentSig(data);
   syncClock(data);
@@ -1654,6 +1874,8 @@ async function start() {
   // 黃色橫幅的門檻（分鐘）要定時檢查：佇列重試的間隔最長 60 秒，只靠狀態更新會晚出現
   // 預定結束的提醒也要隨時間更新分鐘數
   setInterval(() => { if ((state.queueStatus && state.queueStatus.pending) || state.snap?.room?.plannedEnd) renderNotices(); }, 15000);
+  // 反思的提交時限：剩餘時間每 30 秒更新
+  setInterval(tickDeadline, 30000);
 
   const room = new URLSearchParams(location.search).get('room');
   if (state.base && room) {

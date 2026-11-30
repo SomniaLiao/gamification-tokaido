@@ -422,3 +422,49 @@ html[data-lang-mode="both"] .settle-table th > .t,
 html[data-lang-mode="both"] .settle-table th > .t-ja { display: inline; margin: 0; }
 html[data-lang-mode="both"] .settle-table th > .t-ja { font-size: 0.875em; color: var(--c-matsuba); }
 html[data-lang-mode="both"] .settle-table th > .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; color: var(--c-kurotsurubami); }
+
+/* ---------- 反思（第 10.9 節，P3-6） ---------- */
+.settle-start { margin-top: 1.5rem; text-align: center; }
+.settle-start .btn { min-width: 12rem; }
+/* 結算收合在最上方（P-720） */
+.settle-fold { margin: 0.9rem 0.75rem 0; border: 1px solid var(--c-rikyu); border-radius: 10px; background: var(--c-hakuji); }
+.settle-fold-sum { padding: 0.6rem 1rem; color: var(--c-tetsukon); font-weight: 700; cursor: pointer; }
+.settle-fold-sum:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; }
+.settle-fold .settle { margin: 0 1rem 1rem; }
+.reflect { margin: 1.25rem 0.75rem 6rem; }
+.reflect-title { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; align-items: baseline; margin: 0 0 0.5rem; color: var(--c-tetsukon); font-size: 1.75rem; }
+.reflect-mode { padding: 0.1rem 0.6rem; border: 1px solid var(--c-tetsukon); border-radius: 8px; font-size: 0.875rem; font-weight: 400; }
+.reflect-warn { margin: 0 0 0.5rem; padding: 0.5rem 0.8rem; border-left: 4px solid var(--c-kokihi); background: var(--c-hakuji); font-weight: 700; }
+.reflect-deadline { margin: 0 0 0.5rem; color: var(--c-binroji); }
+.reflect-deadline.is-over { color: var(--c-kokihi); font-weight: 700; }
+.reflect-sec { margin-top: 1.25rem; }
+.reflect-h { margin: 0 0 0.4rem; color: var(--c-tetsukon); font-size: 1.125rem; }
+.reflect-concepts { margin: 0; padding: 0; list-style: none; }
+.reflect-concepts li { display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; padding: 0.3rem 0; border-bottom: 1px solid var(--c-neri); }
+.reflect-segs { font-size: 0.875rem; color: var(--c-kurotsurubami); }
+.reflect-link { display: inline-block; margin-top: 0.5rem; color: var(--c-ai); }
+.reflect-prompts { margin: 0; padding-left: 1.5rem; }
+.reflect-prompts li { padding: 0.25rem 0; }
+.reflect-label { display: block; margin-bottom: 0.4rem; color: var(--c-tetsukon); font-weight: 700; }
+.reflect-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 10rem;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--c-rikyu);
+  border-radius: 8px;
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+.reflect-input:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; border-color: var(--c-tetsukon); }
+.reflect-count { margin: 0.25rem 0 0; color: var(--c-kurotsurubami); font-size: 0.875rem; text-align: right; }
+.reflect-count.is-over { color: var(--c-kokihi); font-weight: 700; }
+.reflect-error { padding-left: 0.6rem; border-left: 4px solid var(--c-kokihi); color: var(--c-kokihi); }
+.reflect-actions { margin-top: 0.75rem; }
+.reflect-actions .btn { min-width: 8rem; }
+.reflect-saved { margin: 0.5rem 0 0; color: var(--c-chitose); font-weight: 700; }
+/* 同行者看到的記錄員草稿或送出的內容：保留換行，以 textContent 寫入 */
+.reflect-mirror { padding: 0.6rem 0.75rem; border: 1px dashed var(--c-rikyu); border-radius: 8px; background: var(--c-hakuji); white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3rem; }

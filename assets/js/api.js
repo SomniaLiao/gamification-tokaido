@@ -165,6 +165,8 @@ export function createApi(deps = {}) {
    *   onData(data)：成功時呼叫。版本相同時 data.same 為 true，只含草稿、閒置秒數等
    *   onError(result)：失敗時呼叫
    *   isReflecting()：同行者在反思中改以 POST 帶裝置代碼讀取（D-84）
+   *   readByDevice()：記錄員也改以 POST state 帶裝置代碼讀取。個人模式的反思以裝置代碼比對，
+   *     poll 不帶裝置代碼，讀不到本裝置的反思（D-193）
    */
   function createPoller(options) {
     let role = options.role;
@@ -183,7 +185,7 @@ export function createApi(deps = {}) {
       // 超過 FULL_EVERY_MS 沒有拿到完整快照時，不帶版本號，伺服器回傳完整的快照（D-144）
       const rev = env.now() - lastFull >= FULL_EVERY_MS ? null : currentRev;
       if (role === 'host') return { method: 'GET', body: { a: 'host', room, rev } };
-      if (role === 'recorder') return { method: 'POST', body: { a: 'poll', room, token: options.getToken(), rev } };
+      if (role === 'recorder' && !options.readByDevice?.()) return { method: 'POST', body: { a: 'poll', room, token: options.getToken(), rev } };
       if (options.isReflecting?.()) {
         return { method: 'POST', body: { a: 'state', room, team, rev, device: deviceId() } };
       }
