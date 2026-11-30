@@ -23,6 +23,7 @@ const STALL_FACTOR = 4;     // 讀取停滯：超過「間隔 × 4」沒有成�
 export const FULL_EVERY_MS = 60000;
 
 // 可以重試的錯誤：網路錯誤、逾時、回應不是 JSON、伺服器忙碌、伺服器未預期的錯誤
+const DRAFT_RETRIES = 3;     // 草稿送出失敗時最多連續補送的次數（D-167）
 const RETRYABLE = new Set(['network', 'timeout', 'not_json', 'busy', 'error']);
 
 export function createApi(deps = {}) {
@@ -401,6 +402,7 @@ export function createApi(deps = {}) {
    * 間隔內的變動先保留，時間到時送出最後一次
    */
   function createDraftSender(options) {
+    let failures = 0; // 連續送出失敗的次數
     let last = 0;
     let timer = null;
     let latest;
@@ -416,6 +418,18 @@ export function createApi(deps = {}) {
       if (res.ok && res.data && res.data.ignored) {
         has = true;
         if (timer === null) timer = env.setTimeout(send, 1000);
+        return;
+      }
+      if (res.ok) {
+        failures = 0;
+        return;
+      }
+      // 送出失敗（逾時、網路）：草稿只在內容改變時送出，失敗後不補送的話，
+      // 行動卡開著卻一直不算登記中（D-167）。2 秒後補送最新的內容，最多連續 3 次，斷線時不一直重送
+      if (res.retryable && failures < DRAFT_RETRIES) {
+        failures += 1;
+        has = true;
+        if (timer === null) timer = env.setTimeout(send, 2000);
       }
     }
 
