@@ -75,3 +75,66 @@ export function readyView(strings, { room, url, teams }) {
 
   return { panel, redraw };
 }
+
+/**
+ * 頁首的〔QR〕（D-151）：遊戲中按下時放大顯示 QR Code 與房間碼，讓晚到的組加入。
+ * 回傳 { button, dialog, open(room, url) }。按鈕的屬性為 H-111，標題 H-208，說明 H-201，替代文字 H-202，關閉 UI-18
+ */
+export function createQrDialog(strings) {
+  const button = el('button', 'tool-btn');
+  button.type = 'button';
+  button.textContent = 'QR';
+  button.setAttribute('aria-haspopup', 'dialog');
+  const updateLabel = () => button.setAttribute('aria-label', attributeText(strings['H-111']));
+  updateLabel();
+  document.addEventListener(LANG_EVENT, updateLabel);
+
+  const dialog = el('dialog', 'host-qr-dialog');
+  dialog.setAttribute('aria-labelledby', 'host-qr-title');
+  const inner = el('div', 'host-qr-inner');
+  const title = el('h2', 'host-qr-title');
+  title.id = 'host-qr-title';
+  appendBilingual(title, strings['H-208']);
+  const canvas = el('canvas', 'ready-qr-canvas');
+  canvas.setAttribute('role', 'img');
+  const updateAlt = () => canvas.setAttribute('aria-label', attributeText(strings['H-202']));
+  updateAlt();
+  document.addEventListener(LANG_EVENT, updateAlt);
+  const figure = el('figure', 'ready-qr');
+  figure.append(canvas);
+  const side = el('div', 'ready-side');
+  const code = el('p', 'ready-room');
+  const lead = el('p', 'ready-lead');
+  appendBilingual(lead, strings['H-201']);
+  const close = el('button', 'btn host-settings-close');
+  close.type = 'button';
+  appendBilingual(close.appendChild(el('span', 'tl')), strings['UI-18']);
+  side.append(code, lead, close);
+  inner.append(title, figure, side);
+  dialog.append(inner);
+
+  let current = null;
+  const redraw = () => {
+    if (!dialog.open || !current) return;
+    figure.hidden = drawQrCode(canvas, current.url) === null;
+  };
+  close.addEventListener('click', () => dialog.close());
+  // 點對話框外側（背景）時關閉。內容放在內層，點到對話框本身就是背景
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => button.focus());
+  window.addEventListener('resize', () => requestAnimationFrame(redraw));
+
+  return {
+    button,
+    dialog,
+    /** 以目前的房間碼與加入網址開啟 */
+    open(room, url) {
+      current = { room, url };
+      code.textContent = room;
+      dialog.showModal();
+      // 開啟之後才量得到 Canvas 的顯示大小
+      redraw();
+      close.focus();
+    },
+  };
+}

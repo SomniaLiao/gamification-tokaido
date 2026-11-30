@@ -357,3 +357,59 @@ html[data-lang-mode="both"] .host-feed .feed :is(.feed-gain, .feed-concept) .t-j
 /* 動態欄與各組欄位同高（動態本身不撐高，見上方的 .feed-clip） */
 .host-main { align-items: stretch; }
 .host-feed { min-height: 0; }
+
+/* ---------- 橫幅（P3-2 第 4 段，第 11.4 節） ---------- */
+/* 遊戲中放在即時動態的上方。動態欄的高度固定，橫幅出現時只少顯示幾行動態，畫面不會變高 */
+.host-feed .host-banners { display: grid; gap: 0.4rem; margin-bottom: 0.5rem; padding: 0; }
+.host-feed .host-banners:empty { display: none; }
+.host-feed .host-banners .banner { padding: 0.45rem 0.75rem; font-size: 0.9375rem; line-height: 1.45; }
+html[data-lang-mode="both"] .host-banners .banner .t-ja { font-size: 0.85em; }
+.banner-body { min-width: 0; }
+.banner-title { font-weight: 700; color: var(--c-tetsukon); }
+html[data-lang-mode="both"] .banner-title .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .banner-title .t-ja { color: inherit; }
+/* 房間設定與概念次數：一項一行，雙語排在同一行 */
+.banner-lines,
+.banner-concepts { margin: 0.15rem 0 0; padding: 0; list-style: none; }
+html[data-lang-mode="both"] .banner-lines li .t { display: inline; }
+html[data-lang-mode="both"] .banner-lines li .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; }
+html[data-lang-mode="both"] .banner-lines li .t-ja { margin: 0; color: inherit; }
+.banner-concepts { display: flex; flex-wrap: wrap; gap: 0.1rem 1.25rem; }
+.banner-concepts li { display: inline-flex; gap: 0.4rem; }
+.banner-times { font-family: var(--font-code); font-weight: 700; color: var(--c-tetsukon); }
+/* 準備中：房間設定放在已加入的組下方 */
+.ready-side .banner-settings { margin-top: 0.75rem; font-size: 1rem; }
+
+/* ---------- 頁首的〔QR〕：放大顯示（D-151） ---------- */
+.host-qr-dialog {
+  width: min(64rem, 100% - 2rem);
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 10px;
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+}
+.host-qr-dialog::backdrop { background: rgb(23 24 75 / 0.55); }
+.host-qr-inner { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 2.5rem; align-items: center; padding: 1.5rem 2rem; }
+.host-qr-title { grid-column: 1 / -1; margin: 0; color: var(--c-tetsukon); font-size: 1.5rem; }
+html[data-lang-mode="both"] .host-qr-title .t-ja { font-size: 1.05rem; }
+.host-qr-dialog .ready-qr-canvas { width: clamp(360px, min(60vh, 42vw), 560px); }
+.host-qr-dialog .host-settings-close { justify-self: start; }
+@media (max-width: 959.98px) {
+  .host-qr-inner { grid-template-columns: minmax(0, 1fr); }
+}
+/* 準備中加上房間設定之後，右欄縮小間距與房間碼，1280×720 時整頁不需捲動 */
+.ready { padding-top: 1rem; padding-bottom: 1rem; }
+.ready-side { gap: 0.6rem; }
+.ready-side .ready-room { font-size: clamp(3.5rem, 7vw, 6rem); }
+.ready-side .ready-lead { font-size: 1.3rem; }
+.ready-side .ready-joined-title { margin-top: 0.25rem; padding-top: 0.5rem; }
+.ready-side .banner-settings { margin-top: 0.25rem; padding: 0.5rem 0.9rem; font-size: 0.9375rem; line-height: 1.45; }
+html[data-lang-mode="both"] .ready-side .banner-settings .t-ja { font-size: 0.85em; }
+/* 右欄：內層絕對定位，填滿與各組欄位相同的高度。橫幅在上，動態占剩下的空間，超出的部分在下方淡出 */
+.host-feed { display: block; position: relative; min-height: 12rem; }
+.host-feed-inner { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+.host-feed-inner > .host-section-title { flex: none; }
+.host-feed-inner > .feed-clip { flex: 1 1 auto; min-height: 0; }
+.host-feed-inner > .host-banners { flex: none; }

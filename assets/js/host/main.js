@@ -9,10 +9,11 @@ import { isValidId, safeAppsScriptUrl } from '../paths.js';
 import { readText, writeText, remove } from '../storage.js';
 import { notice, roomForm } from '../play/join.js';
 import { createSettings, savedHostApi } from './settings.js';
-import { joinUrl, readyView } from './ready.js';
+import { createQrDialog, joinUrl, readyView } from './ready.js';
 import { beforeFirstMove, boardView, orderView } from './board.js';
 import { alertsView, barsView } from './bars.js';
 import { feedView } from './feed.js';
+import { bannersView, settingsBanner, variantNamesFrom } from './banners.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -54,6 +55,8 @@ let redrawQr = null; // 準備中畫面的 QR Code 重畫函式
 let game = null;     // 遊戲中：buildState 的結果（重畫各組欄位時沿用）
 let barsBox = null;  // 遊戲中：各組欄位的容器（每秒更新最後更新的秒數）
 let alertsBox = null; // 遊戲中：畫面高度不足時路線上方的彙整列（D-157）
+let bannersBox = null; // 遊戲中：橫幅（第 11.4 節），放在即時動態的上方
+let qrDialog = null;  // 頁首的〔QR〕與放大畫面（D-151）
 
 /** 目前使用的 Apps Script 網址：其他教師的網址優先，否則用 config.json 的網址 */
 const baseUrl = () => state.customApi ?? state.configUrl;
@@ -101,6 +104,8 @@ function renderHead() {
 
   const tools = document.createElement('div');
   tools.className = 'host-tools';
+  // 〔QR〕只在遊戲中顯示：讓晚到的組加入（D-151）
+  if (status === 'playing') tools.append(qrDialog.button);
   tools.append(langButton, settings.button);
   items.push(tools);
   head.replaceChildren(...items);
@@ -164,6 +169,7 @@ function renderBody() {
   game = null;
   barsBox = null;
   alertsBox = null;
+  bannersBox = null;
   if (!state.room) {
     const form = roomForm(s, { value: state.roomInput, error: state.roomError, onSubmit: enterRoom });
     form.panel.classList.add('host-join');
@@ -186,6 +192,13 @@ function renderBody() {
       url: joinUrl(state.room, state.customApi),
       teams: state.snap.teams ?? [],
     });
+    // 這個房間的設定（第 11.4 節）：準備中一直顯示，放在已加入的組下方（D-154）
+    view.panel.querySelector('.ready-side').append(settingsBanner(s, {
+      settings: state.snap.room.settings ?? {},
+      room: state.snap.room,
+      variantNames: state.data.variantNames,
+      promptDefaults: state.data.prompts,
+    }));
     main.replaceChildren(view.panel);
     // 加到頁面之後才量得到顯示大小，所以在這裡才畫
     redrawQr = view.redraw;
@@ -219,6 +232,9 @@ function playingView() {
   barsBox.className = 'host-bars';
   const feedBox = document.createElement('section');
   feedBox.className = 'host-feed';
+  // 橫幅放在即時動態的上方：動態欄的高度固定，橫幅出現時只少顯示幾行動態，畫面不會變高
+  bannersBox = document.createElement('div');
+  bannersBox.className = 'host-banners';
   const feedTitle = document.createElement('h2');
   feedTitle.className = 'host-section-title';
   appendBilingual(feedTitle, s['H-320']);
@@ -226,7 +242,11 @@ function playingView() {
   const feedScroll = document.createElement('div');
   feedScroll.className = 'feed-clip';
   feedScroll.append(feedView(s, { game, data: state.data, snap }));
-  feedBox.append(feedTitle, feedScroll);
+  // 右欄的內容放在絕對定位的內層：右欄的高度只由左側的各組欄位決定，橫幅與動態都不會把畫面撐高
+  const feedInner = document.createElement('div');
+  feedInner.className = 'host-feed-inner';
+  feedInner.append(bannersBox, feedTitle, feedScroll);
+  feedBox.append(feedInner);
   lower.append(barsBox, feedBox);
   parts.push(lower);
   renderBars();
@@ -240,6 +260,16 @@ function renderBars() {
   barsBox.replaceChildren(barsView(state.strings, input));
   const alerts = alertsView(state.strings, input);
   alertsBox.replaceChildren(...(alerts ? [alerts] : []));
+  // 橫幅：預定結束的分鐘數會隨時間改變，跟著每秒更新
+  bannersBox.replaceChildren(...bannersView(state.strings, {
+    game,
+    room: state.snap.room,
+    now: input.now,
+    conceptData: state.data.concepts,
+    variantNames: state.data.variantNames,
+    promptDefaults: state.data.prompts,
+    firstMoveDone: !beforeFirstMove(state.snap.records ?? []),
+  }));
 }
 
 /** 回應中的登記中與閒置秒數。完整的快照從 teams 取閒置秒數，版本相同的回應從 idle 取 */
@@ -359,8 +389,8 @@ async function start() {
   langButton = createLangButton(state.strings['UI-08']);
   try {
     // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供位置的名稱
-    const [route, souvenirs, meals, guide, conceptData] = await Promise.all(
-      ['route', 'souvenirs', 'meals', 'guide', 'concepts'].map((n) => loadJson(`content/${n}.json`)));
+    const [route, souvenirs, meals, guide, conceptData, promptData] = await Promise.all(
+      ['route', 'souvenirs', 'meals', 'guide', 'concepts', 'prompts'].map((n) => loadJson(`content/${n}.json`)));
     const locations = [];
     const walk = (o) => {
       if (Array.isArray(o)) o.forEach(walk);
@@ -370,7 +400,12 @@ async function start() {
       }
     };
     walk(guide);
-    state.data = { route, souvenirs, meals, locations, concepts: conceptData.concepts };
+    state.data = {
+      route, souvenirs, meals, locations,
+      concepts: conceptData.concepts,
+      prompts: promptData.prompts,           // 問句的網站預設（房間設定橫幅的則數）
+      variantNames: variantNamesFrom(guide), // 變體的名稱（G4-10 至 G4-40）
+    };
   } catch {
     showLoadError();
     return;
@@ -385,6 +420,9 @@ async function start() {
   if (state.customApi === state.configUrl) state.customApi = null;
   settings = createSettings(state.strings, { configUrl: state.configUrl, onChange: changeApi });
   document.body.append(settings.dialog);
+  qrDialog = createQrDialog(state.strings);
+  document.body.append(qrDialog.dialog);
+  qrDialog.button.addEventListener('click', () => qrDialog.open(state.room, joinUrl(state.room, state.customApi)));
   renderNotes();
 
   // 視窗大小或瀏覽器的顯示比例改變時，依新的大小重畫 QR Code（每格維持整數像素）
