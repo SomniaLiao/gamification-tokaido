@@ -363,3 +363,27 @@ html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weigh
 
 /* 會話句：中文模式不顯示（規格書第 6.3 節） */
 html[data-lang-mode="zh"] .card-phrases { display: none; }
+
+/* ---------- 概念（P3-4，第 10.6.4 節第三點、第 10.7 節） ---------- */
+/* 即時標籤：固定在畫面右下、〔☰ 選單〕的上方（D-178） */
+.concept-label {
+  position: fixed; right: 0.75rem; bottom: 5.25rem; z-index: 40;
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  border: 2px solid var(--c-yamabuki); border-radius: 12px;
+  background: var(--c-torinoko); color: var(--c-binroji);
+  box-shadow: 0 6px 20px rgb(23 24 75 / 0.18);
+}
+.concept-label-btn {
+  display: block; width: 100%; min-height: 44px; padding: 0.55rem 0.9rem;
+  border: 0; background: transparent; color: var(--c-tetsukon);
+  font: inherit; font-size: 1.0625rem; font-weight: 700; text-align: left; cursor: pointer;
+}
+html[data-lang-mode="both"] .concept-label-btn .t-ja { color: inherit; }
+.concept-label-btn:focus-visible { outline: 3px solid var(--c-ai); outline-offset: -3px; border-radius: 10px; }
+.concept-label-short { margin: 0; padding: 0 0.9rem 0.75rem; font-size: 0.9375rem; line-height: 1.65; }
+/* 旅館小整理的概念：一個一行，次數與未提示接在名稱後面 */
+.inn-concepts { margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.inn-concepts li { display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; padding: 0.15rem 0; }
+.inn-concept-count { font-family: var(--font-code); font-weight: 700; color: var(--c-tetsukon); }
+.inn-concept-note { font-size: 0.875rem; color: var(--c-kurotsurubami); }
+html[data-lang-mode="both"] .inn-concept-note .t-ja { color: inherit; }

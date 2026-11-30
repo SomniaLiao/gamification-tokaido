@@ -5,6 +5,7 @@ import { appendBilingual } from '../i18n.js';
 import { souvenirCounts } from '../game/score.js';
 import { PANO_KINDS } from '../game/rules.js';
 import { innPrompt } from '../prompts.js';
+import { concepts, innItems } from '../game/concepts.js';
 import { TEAM_NAME_IDS } from './join.js';
 
 function el(tag, className) {
@@ -36,7 +37,8 @@ function button(text, onClick, className = 'btn', disabled = false, vars) {
 
 /**
  * 旅館小整理（第 10.7 節）：想一想、錢幣對帳、錢幣調整、交接提示、関所的預告。
- * opts：{ inn, collapsed, onToggle, coinOk, onSame, onSupplement, onEdit, adjust: { open, value, onOpen, onPick, onConfirm }, roomPrompts, prompts }
+ * opts：{ inn, collapsed, onToggle, coinOk, onSame, onSupplement, onEdit, adjust: { open, value, onOpen, onPick, onConfirm }, roomPrompts, prompts,
+ *         conceptData（concepts.json 的清單）, records（快照的紀錄，K01 最後一份的判斷） }
  */
 export function innSummary(strings, state, team, opts) {
   const t = state.teams.get(team);
@@ -53,6 +55,10 @@ export function innSummary(strings, state, team, opts) {
   toggle.setAttribute('aria-expanded', String(!opts.collapsed));
   box.append(stamp, title, toggle);
   if (opts.collapsed) return box;
+
+  // 這一段遇到的概念（設定不是「關」時，第 10.7 節、第 8.9 節）
+  const conceptRow = conceptList(strings, state, team, opts.inn, opts.conceptData, opts.records);
+  if (conceptRow) box.append(conceptRow);
 
   // 想一想：每間旅館一題（R-01 至 R-04），「不顯示」時省略（第 10.7 節第二點）
   const prompt = innPrompt(opts.inn, opts.roomPrompts, opts.prompts);
@@ -116,6 +122,58 @@ export function innSummary(strings, state, team, opts) {
     box.append(el('div', 'inn-sum-row').appendChild(para(strings['P-610'], { gateAfter: state.settings.gateAfter })).parentNode);
   }
   return box;
+}
+
+/**
+ * 這一段遇到的概念（P-603）。第 n 間旅館的小整理是第 n 段。
+ * 一、登記觸發的概念：依第一次出現的順序，同一段 2 次以上加「×N」（H-403，D-176），
+ *     沒有以即時標籤顯示過的標「（未提示）」（P-604）。設定為「旅館整理」時本來就沒有即時標籤，不標未提示。
+ * 二、另列的兩項（不出即時標籤，所以不標未提示）：K06 旅館集合、K01 最後一份（game/concepts.js 的 innItems）。
+ *     K01 已因錢幣歸零出現過時，次數加一
+ * 設定為「關」時回傳 null
+ */
+function conceptList(strings, state, team, inn, conceptData, records) {
+  if (state.settings.concepts === 'off' || !conceptData) return null;
+  const seg = Number(inn.slice(4));
+  const result = concepts(state);
+  const live = state.settings.concepts === 'live';
+  const items = (result.bySegment.get(team)?.get(seg) ?? []).map((x) => ({ ...x, shown: x.shown || !live, count: 0 }));
+  for (const ev of result.events) {
+    if (ev.team !== team || ev.seg !== seg) continue;
+    for (const k of ev.concepts) {
+      const it = items.find((x) => x.concept === k);
+      if (it) it.count += 1;
+    }
+  }
+  for (const k of innItems(state, records ?? [], team, inn)) {
+    const it = items.find((x) => x.concept === k);
+    if (it) it.count += 1;
+    else items.push({ concept: k, shown: true, count: 1 });
+  }
+  if (!items.length) return null;
+  const names = new Map(conceptData.map((c) => [c.id, c.name]));
+  const row = el('div', 'inn-sum-row inn-sum-concepts');
+  row.append(para(strings['P-603'], null, 'card-label'));
+  const list = el('ul', 'inn-concepts');
+  for (const it of items) {
+    const li = el('li');
+    const name = el('span', 'tl');
+    appendBilingual(name, strings['H-345'], 'span', { name: names.get(it.concept) ?? { zh: it.concept, ja: it.concept } });
+    li.append(name);
+    if (it.count >= 2) {
+      const n = el('span', 'tl inn-concept-count');
+      appendBilingual(n, strings['H-403'], 'span', { n: it.count });
+      li.append(n);
+    }
+    if (!it.shown) {
+      const note = el('span', 'tl inn-concept-note');
+      appendBilingual(note, strings['P-604']);
+      li.append(note);
+    }
+    list.append(li);
+  }
+  row.append(list);
+  return row;
 }
 
 /** 對帳的張數（第 10.8 節第一點）：送出 reconcile 時也一併記錄（第 9.2.3 節） */

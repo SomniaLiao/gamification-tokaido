@@ -18,6 +18,8 @@ import { showStartScreen } from '../start-screen.js';
 import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from './action-card.js';
 import { confirmBox, menuBar, recordsPanel, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
+import { hideConceptLabel, showConceptLabel } from './concept-label.js';
+import { concepts } from '../game/concepts.js';
 import { saveJourney } from './journey.js';
 import { claimPanel, handoverCode, handoverPanel, orphanPanel, takeoverBox } from './handover.js';
 
@@ -530,6 +532,8 @@ function playView() {
       },
       roomPrompts: state.snap.room.prompts,
       prompts: state.data.prompts,
+      conceptData: state.data.concepts,
+      records: allRecords(),
     }));
     // 江戶：對帳（第 10.8 節）
     if (innNo === 'INN-4') {
@@ -1124,6 +1128,23 @@ function register(record) {
   queue.add(rec);
   saveJourney(state.room, state.team, after, teamScore(after, state.team, state.data).total);
   render();
+  // 即時標籤：得分動畫播完再滑入（第 10.6.4 節第三點）
+  liveLabel(after, [rec.id], state.pop ? POP_MS : 0);
+}
+
+// 得分框的動畫約 0.6 秒，即時標籤在這之後滑入
+const POP_MS = 700;
+
+/**
+ * 這幾筆登記中有即時標籤的概念時顯示（最後一筆為準）。
+ * 是否顯示、顯示哪一個由 game/concepts.js 判斷（每次 1 則、每段 1 則、整局一次，第 8.9 節）
+ */
+function liveLabel(game, ids, delay) {
+  if (!state.data.concepts) return;
+  const set = new Set(ids);
+  const ev = concepts(game).events.filter((e) => set.has(e.id) && e.live).pop();
+  if (!ev) return;
+  showConceptLabel(state.strings, state.data.concepts.find((c) => c.id === ev.live), delay);
 }
 
 /** 修正類的紀錄：放入佇列，畫面立即重算 */
@@ -1298,6 +1319,7 @@ async function chooseTeam(team, attempt = 0) {
 
 /** 同行者改選組別（P-123） */
 function changeTeam() {
+  hideConceptLabel();
   remove('local', `tkd.team.${state.room}`);
   state.team = null;
   state.role = null;
@@ -1476,7 +1498,10 @@ function companionPop(before) {
     inn: [...fresh].reverse().find((r) => /^INN-[1-4]$/.test(r.at))?.at ?? null,
     fresh: true,
   };
-  if (pop.points <= 0 && pop.coins <= 0 && !pop.panoFirst && !pop.inn) return;
+  // 即時標籤：同行者在讀到該紀錄時顯示同樣的標籤（第 10.6.4 節第三點）
+  const hasPop = !(pop.points <= 0 && pop.coins <= 0 && !pop.panoFirst && !pop.inn);
+  liveLabel(b, fresh.map((r) => r.id), hasPop ? POP_MS : 0);
+  if (!hasPop) return;
   state.pop = pop;
   popSound(pop);
   setTimeout(() => { if (state.pop === pop) { state.pop = null; render(); } }, 5000);
@@ -1569,8 +1594,8 @@ async function start() {
   showStartScreen(state.strings);
   try {
     // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供名稱、要做的事、會話句
-    const [route, souvenirs, meals, learn, guide, prompts] = await Promise.all(
-      ['route', 'souvenirs', 'meals', 'learn', 'guide', 'prompts'].map((n) => loadJson(`content/${n}.json`)));
+    const [route, souvenirs, meals, learn, guide, prompts, conceptData] = await Promise.all(
+      ['route', 'souvenirs', 'meals', 'learn', 'guide', 'prompts', 'concepts'].map((n) => loadJson(`content/${n}.json`)));
     const locations = [];
     const walk = (o) => {
       if (Array.isArray(o)) o.forEach(walk);
@@ -1580,7 +1605,7 @@ async function start() {
       }
     };
     walk(guide);
-    state.data = { route, souvenirs, meals, learn, locations, prompts: prompts.prompts };
+    state.data = { route, souvenirs, meals, learn, locations, prompts: prompts.prompts, concepts: conceptData.concepts };
   } catch {
     showLoadError();
     return;
