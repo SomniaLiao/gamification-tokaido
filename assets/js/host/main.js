@@ -64,6 +64,8 @@ let barsBox = null;  // 遊戲中：各組欄位的容器（每秒更新最後�
 let alertsBox = null; // 遊戲中：畫面高度不足時路線上方的彙整列（D-157）
 let bannersBox = null; // 遊戲中：橫幅（第 11.4 節），放在即時動態的上方
 let qrDialog = null;  // 頁首的〔QR〕與放大畫面（D-151）
+let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
+let feedTop = 0;      // 即時動態的捲動位置：有新紀錄而整個重畫時，維持老師正在看的位置
 
 /** 目前使用的 Apps Script 網址：其他教師的網址優先，否則用 config.json 的網址 */
 const baseUrl = () => state.customApi ?? state.configUrl;
@@ -177,6 +179,7 @@ function renderBody() {
   barsBox = null;
   alertsBox = null;
   bannersBox = null;
+  feedClip = null;
   if (!state.room) {
     const form = roomForm(s, { value: state.roomInput, error: state.roomError, onSubmit: enterRoom });
     form.panel.classList.add('host-join');
@@ -214,6 +217,8 @@ function renderBody() {
   }
   if (state.snap.room.status === 'playing') {
     main.replaceChildren(...playingView());
+    // 放進頁面之後才能設定捲動位置
+    if (feedClip) feedClip.scrollTop = feedTop;
     return;
   }
   // 反思中、已關閉的畫面在 P3-5 之後加入。目前只在頁首顯示狀態
@@ -253,6 +258,13 @@ function playingView() {
   // 即時動態只在快照內容改變時重畫（每秒的更新只換各組欄位）
   const feedScroll = document.createElement('div');
   feedScroll.className = 'feed-clip';
+  // 可以捲動的區域：鍵盤也要能捲（Tab 移到這裡後用方向鍵），報讀軟體以 H-320 稱呼（D-168）
+  feedScroll.tabIndex = 0;
+  feedScroll.setAttribute('role', 'region');
+  feedTitle.id = 'host-feed-title';
+  feedScroll.setAttribute('aria-labelledby', 'host-feed-title');
+  feedScroll.addEventListener('scroll', () => { feedTop = feedScroll.scrollTop; });
+  feedClip = feedScroll;
   feedScroll.append(feedView(s, { game, data: state.data, snap }));
   // 右欄的內容放在絕對定位的內層：右欄的高度只由左側的各組欄位決定，橫幅與動態都不會把畫面撐高
   const feedInner = document.createElement('div');
@@ -440,6 +452,7 @@ function pollError(res) {
 
 /** 換房間或回到輸入房間碼時：離開離線模式，清除輸入過的總分 */
 function resetOffline() {
+  feedTop = 0; // 換房間時即時動態從最上面開始
   state.offline = false;
   state.lastOk = Date.now();
   offlineTotals.clear();

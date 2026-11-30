@@ -342,8 +342,9 @@ html[data-lang-mode="both"] .host-alert .tl .t-ja { color: inherit; font-size: 0
 /* ---------- 即時動態（P3-2 第 3 段，第 11.3 節第三點、D-149） ---------- */
 /* 動態的高度不撐高畫面：與各組欄位同高，超出的舊動態在下方淡出（DOM 中最多 30 行） */
 .host-feed { position: relative; display: grid; grid-template-rows: auto 1fr; min-height: 100%; }
-.feed-clip { position: relative; min-height: 6rem; overflow: hidden; }
-.feed-clip > .feed { position: absolute; inset: 0 0 auto; mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+/* 即時動態在右欄內捲動（D-168）：右欄的高度不變，超出的行以捲軸瀏覽，最多 30 行 */
+.feed-clip { position: relative; min-height: 6rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
+.feed-clip:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; }
 .host-feed .feed li { display: flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: baseline; padding: 0.2rem 0; font-size: 1rem; line-height: 1.4; }
 .host-feed .feed .feed-text { flex: 1 1 auto; min-width: 0; }
 html[data-lang-mode="both"] .host-feed .feed .feed-text .t-ja { margin-top: 0; font-size: 0.85em; }
