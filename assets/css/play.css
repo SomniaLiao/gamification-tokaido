@@ -220,7 +220,12 @@ html[data-lang-mode="both"] .join-title .t-ja { font-size: 1rem; }
 /* 房間碼：大的等寬字，一眼對照投影上的碼 */
 .room-form { display: grid; gap: 0.5rem; max-width: 20rem; }
 .room-label { font-weight: 700; }
+/* 寬度跟著外框：沒有設定時瀏覽器依預設的 size（20 個字）與 28px 的字算出寬度，
+   窄的手機或系統字級放大時會超出畫面，整頁變寬，「開始」畫面也跟著偏到右下方 */
 .room-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   min-height: 56px;
   padding: 0.4rem 0.75rem;
   border: 2px solid var(--c-rikyu);
