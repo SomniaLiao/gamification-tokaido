@@ -7,8 +7,7 @@ import { appendBilingual, createLangButton, initLangMode, setPageTitle } from '.
 import { isValidId } from '../paths.js';
 import { readText, writeText, remove } from '../storage.js';
 import { notice, orderView, roleNote, roomForm, teamLabel, teamPicker, waitingView } from './join.js';
-import { buildState, boardOf } from '../game/state.js';
-import { whoseTurn } from '../game/route.js';
+import { buildState, currentTurn } from '../game/state.js';
 import { editInfo, repositionCheck, stopFull, supplementPlaces, targetsFor } from '../game/conditions.js';
 import { teamScore } from '../game/score.js';
 import { hintBar, routeMap, statsRow } from './map.js';
@@ -383,7 +382,8 @@ function playView() {
   const recorder = state.role === 'recorder';
   // 離線模式中看不到別組之後的移動：不檢查輪到誰與別組占用的位置，以桌上為準（D-139）
   const offline = state.offline && recorder;
-  const turn = offline ? null : whoseTurn(game.route, boardOf(game));
+  // 輪到的組：與主控頁共用同一個判斷（D-156）
+  const turn = offline ? null : currentTurn(game);
   const myTurn = offline || turn === team;
   // V5 的倒數依「輪到你們」開始，離線時無法判斷，所以不倒數
   updateCountdown(myTurn && recorder && !offline);

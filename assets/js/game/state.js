@@ -8,7 +8,7 @@
 //   三、作廢改了位置的修改：內容回到前一版，棋子不動（D-134 第二點）
 //   四、作廢修正位置：棋子回到原位置。原位置已有其他組時不移動，該組顯示需要協助（第 8.8 節第四點）
 
-import { makeRoute } from './route.js';
+import { makeRoute, whoseTurn } from './route.js';
 import { DECK_SIZE, FARM_COINS, KUGE_COINS, PANO_KINDS, PANO_SIZE, SAMURAI_POINTS } from './rules.js';
 import { applyModifiers } from './modifiers.js';
 
@@ -318,6 +318,14 @@ function addPano(state, t, kind) {
 /** 路線圖與輪序用的 board：[{ team, at, slot, arrival }] */
 export function boardOf(state) {
   return [...state.teams.values()].map((t) => ({ team: t.team, ...t.pos }));
+}
+
+/**
+ * 現在輪到哪一組（第 8.2 節）。全部抵達江戶時為 null。
+ * 計分頁的提示列（P-208）與主控頁（輪到的組的外框、最後更新的變色）都用這一個判斷（D-156）
+ */
+export function currentTurn(state) {
+  return whoseTurn(state.route, boardOf(state));
 }
 
 /** 牌疊剩餘的張數（第 8.4.3 節） */

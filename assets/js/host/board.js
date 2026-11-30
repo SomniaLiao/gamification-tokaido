@@ -5,8 +5,7 @@
 
 import { appendBilingual, attributeText } from '../i18n.js';
 import { createRoute, routePositions } from '../route-svg.js';
-import { whoseTurn } from '../game/route.js';
-import { boardOf } from '../game/state.js';
+import { currentTurn } from '../game/state.js';
 import { INN_NAME_IDS } from '../game/rules.js';
 import { TEAM_KANJI, TEAM_NAME_IDS, teamLabel } from '../play/join.js';
 
@@ -27,9 +26,9 @@ function seal(team, isTurn) {
   return node;
 }
 
-/** 現在輪到哪一組。全部抵達江戶時為 null */
+/** 現在輪到哪一組：與計分頁的提示列（P-208）同一個判斷（D-156）。全部抵達江戶時為 null */
 export function turnOf(state) {
-  return whoseTurn(state.route, boardOf(state));
+  return currentTurn(state);
 }
 
 /** 各旅館的抵達順序：依抵達的序號排列（歷程中被修改或修正位置取代的不算） */
