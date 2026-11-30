@@ -11,7 +11,7 @@ import { notice, roomForm } from '../play/join.js';
 import { createSettings, savedHostApi } from './settings.js';
 import { joinUrl, readyView } from './ready.js';
 import { beforeFirstMove, boardView, orderView } from './board.js';
-import { barsView } from './bars.js';
+import { alertsView, barsView } from './bars.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -52,6 +52,7 @@ let viewKey = '';    // 畫面用到的資料沒有改變時不重畫（QR Code 
 let redrawQr = null; // 準備中畫面的 QR Code 重畫函式
 let game = null;     // 遊戲中：buildState 的結果（重畫各組欄位時沿用）
 let barsBox = null;  // 遊戲中：各組欄位的容器（每秒更新最後更新的秒數）
+let alertsBox = null; // 遊戲中：畫面高度不足時路線上方的彙整列（D-157）
 
 /** 目前使用的 Apps Script 網址：其他教師的網址優先，否則用 config.json 的網址 */
 const baseUrl = () => state.customApi ?? state.configUrl;
@@ -161,6 +162,7 @@ function renderBody() {
   redrawQr = null;
   game = null;
   barsBox = null;
+  alertsBox = null;
   if (!state.room) {
     const form = roomForm(s, { value: state.roomInput, error: state.roomError, onSubmit: enterRoom });
     form.panel.classList.add('host-join');
@@ -203,6 +205,10 @@ function playingView() {
   const snap = state.snap;
   game = buildState({ room: snap.room, teams: snap.teams ?? [], records: snap.records ?? [] }, state.data);
   const parts = [];
+  // 彙整列放在最上方：110% 與 130% 時各組欄位在畫面外，有狀況的組在這裡也看得到（D-157）
+  alertsBox = document.createElement('div');
+  alertsBox.className = 'host-alerts-slot';
+  parts.push(alertsBox);
   if (beforeFirstMove(snap.records ?? [])) parts.push(orderView(s, game.order));
   parts.push(boardView(s, state.data, game));
 
@@ -222,16 +228,13 @@ function playingView() {
   return parts;
 }
 
-/** 各組欄位：資料改變時與每秒（最後更新的秒數）重畫，只換掉這一區 */
+/** 各組欄位與彙整列：資料改變時與每秒（最後更新的秒數）重畫，只換掉這兩區 */
 function renderBars() {
   if (!game || !barsBox) return;
-  barsBox.replaceChildren(barsView(state.strings, {
-    game,
-    data: state.data,
-    snap: state.snap,
-    live: state.live,
-    now: Date.now() + state.clockOffset,
-  }));
+  const input = { game, data: state.data, snap: state.snap, live: state.live, now: Date.now() + state.clockOffset };
+  barsBox.replaceChildren(barsView(state.strings, input));
+  const alerts = alertsView(state.strings, input);
+  alertsBox.replaceChildren(...(alerts ? [alerts] : []));
 }
 
 /** 回應中的登記中與閒置秒數。完整的快照從 teams 取閒置秒數，版本相同的回應從 idle 取 */

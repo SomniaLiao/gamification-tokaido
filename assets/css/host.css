@@ -326,3 +326,15 @@ html[data-lang-mode="both"] .bar-meta .tl .t-ja { color: inherit; }
 /* 標示列：一組同時有多個標示時，中日並排也盡量維持一行 */
 .bar-row .bar-meta { gap: 0 0.75rem; font-size: 0.875rem; }
 html[data-lang-mode="both"] .bar-row .bar-meta .tl .t-ja { font-size: 0.85em; }
+
+/* ---------- 有狀況的組的彙整列（D-157） ---------- */
+/* 只在畫面高度不足時顯示（110% 約 655px、130% 約 554px）。1280×720 的 100% 時各組欄位全部看得到，不顯示 */
+.host-alerts { display: none; }
+@media (max-height: 699.98px) {
+  .host-alerts { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; align-items: center; padding: 0.4rem 1.5rem; border-bottom: 1px solid var(--c-rikyu); background: var(--c-torinoko); font-size: 0.9375rem; }
+}
+.host-alert { display: inline-flex; gap: 0.5rem; align-items: center; white-space: nowrap; }
+.host-alert .team-seal { font-size: 0.8rem; }
+.host-alert .is-late { color: var(--c-kokihi); font-weight: 700; }
+.host-alert .flag-lost { color: var(--c-kokihi); }
+html[data-lang-mode="both"] .host-alert .tl .t-ja { color: inherit; font-size: 0.85em; }
