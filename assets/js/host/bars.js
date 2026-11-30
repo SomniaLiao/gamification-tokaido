@@ -47,7 +47,7 @@ function needsHelp(game, t) {
  * game：buildState 的結果。snap：快照（records、room.started）。
  * live：{ editing: { 組: true }, idle: { 組: 秒數或 null } }（版本相同的回應也會更新）。
  * now：以伺服器時間換算的現在時刻（毫秒）。
- * offline：離線模式中（第 11.7 節）。收不到新的資料，不判斷最後更新的變色、登記中與記錄員失聯（D-165）。
+ * offline：離線模式中（第 11.7 節）。收不到新的資料，最後更新（H-312、H-315）隱藏，不判斷登記中與記錄員失聯（D-165）。
  * 回傳 Map：組 → { editing, help, lost, last: { seconds, late } 或 null }
  */
 function teamStatuses(game, { snap, live, now, offline = false }) {
@@ -61,9 +61,10 @@ function teamStatuses(game, { snap, live, now, offline = false }) {
     // 最後更新：從該組最後一筆紀錄起算，還沒有紀錄時從遊戲的開始時間起算（D-150、D-155）
     const lastTime = lastRecordTime(snap.records ?? [], t.team) ?? (Number.isFinite(started) ? started : null);
     let last = null;
-    if (lastTime !== null) {
+    // 離線時隱藏最後更新：收不到紀錄，秒數只會一直增加，沒有意義（D-165）
+    if (lastTime !== null && !offline) {
       const seconds = Math.max(0, Math.floor((now - lastTime) / 1000));
-      last = { seconds, late: !offline && t.team === turn && seconds >= (settings.bannerMinutes ?? 2) * 60 };
+      last = { seconds, late: t.team === turn && seconds >= (settings.bannerMinutes ?? 2) * 60 };
     }
     // 記錄員失聯：閒置秒數超過接手門檻，或目前沒有記錄員（第 10.5 節）
     const idle = Object.hasOwn(live.idle ?? {}, t.team) ? live.idle[t.team] : null;
