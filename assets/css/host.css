@@ -271,4 +271,58 @@ html[data-lang-mode="both"] .host-order-list .team-label-name .t-ja { font-size:
 .host-route .stop:last-child .inn-info { left: auto; right: 0; justify-items: end; transform: none; }
 /* 旅館下方的資訊放在分支圓點與下方圓章的高度之下，寬的文字不會蓋到鄰近位置的分支圓點與圓章 */
 .host-route .inn-info { top: 3.1rem; }
-.host-route .route { padding-bottom: 5.3rem; }
+.host-route .route { padding-top: 1.7rem; padding-bottom: 4.3rem; }
+
+/* ---------- 各組欄位（P3-2 第 2 段，第 11.3 節第二點） ---------- */
+/* 長條的長度：bars.js 以 0 至 20 的級距寫在 data-w（每級 5%），不使用行內樣式（第 12.1 節第二點） */
+.bar-fill[data-w="0"] { width: 0%; }
+.bar-fill[data-w="1"] { width: 5%; }
+.bar-fill[data-w="2"] { width: 10%; }
+.bar-fill[data-w="3"] { width: 15%; }
+.bar-fill[data-w="4"] { width: 20%; }
+.bar-fill[data-w="5"] { width: 25%; }
+.bar-fill[data-w="6"] { width: 30%; }
+.bar-fill[data-w="7"] { width: 35%; }
+.bar-fill[data-w="8"] { width: 40%; }
+.bar-fill[data-w="9"] { width: 45%; }
+.bar-fill[data-w="10"] { width: 50%; }
+.bar-fill[data-w="11"] { width: 55%; }
+.bar-fill[data-w="12"] { width: 60%; }
+.bar-fill[data-w="13"] { width: 65%; }
+.bar-fill[data-w="14"] { width: 70%; }
+.bar-fill[data-w="15"] { width: 75%; }
+.bar-fill[data-w="16"] { width: 80%; }
+.bar-fill[data-w="17"] { width: 85%; }
+.bar-fill[data-w="18"] { width: 90%; }
+.bar-fill[data-w="19"] { width: 95%; }
+.bar-fill[data-w="20"] { width: 100%; }
+/* 0 分時不畫外框，只留空的軌道 */
+.bar-fill[data-w="0"] { border-width: 0; }
+.host-main { align-items: start; }
+.bar-name { min-width: 0; }
+.bar-name .team-seal { font-size: 0.95rem; }
+html[data-lang-mode="both"] .bar-name .team-label-name .t-ja { font-size: 0.8em; font-weight: 400; }
+.bar-meta > .tl { white-space: nowrap; }
+/* 超過橫幅門檻的最後更新：深緋色粗體，文字照常顯示（D-150） */
+.bar-meta .is-late { color: var(--c-kokihi); font-weight: 700; }
+/* 登記中：藍色，表示正在操作 */
+.bar-meta .flag-editing { color: var(--c-ai); font-weight: 700; }
+/* 記錄員失聯：深緋色。與需要協助一樣不只靠顏色，文字本身說明狀況 */
+.bar-meta .flag-lost { color: var(--c-kokihi); }
+html[data-lang-mode="both"] .bar-meta .tl .t-ja { color: inherit; }
+/* 組名：圓章與名稱排成一行（team-label 的樣式在 play.css，主控頁另外寫） */
+.bar-row .bar-name { display: flex; gap: 0.5rem; align-items: center; }
+.bar-row .bar-name .team-label-name { display: grid; line-height: 1.2; }
+.bar-row { grid-template-columns: 10rem 1fr 3.5rem; gap: 0 0.9rem; }
+.bar-row .bar-track { height: 1.5rem; }
+.bar-row .bar-score { font-size: 2.1rem; }
+.host-bars .bars { gap: 0.2rem; }
+.bar-row .bar-meta { margin-top: -0.1rem; }
+/* 組名與分數跨兩列：長條在上、標示在下，組名的中日兩行與它們並排，每組只占兩行的高度 */
+.bar-row .bar-name { grid-row: 1 / 3; }
+.bar-row .bar-track { grid-column: 2; grid-row: 1; align-self: end; }
+.bar-row .bar-score { grid-column: 3; grid-row: 1 / 3; }
+.bar-row .bar-meta { grid-column: 2; grid-row: 2; margin-top: 0; }
+/* 標示列：一組同時有多個標示時，中日並排也盡量維持一行 */
+.bar-row .bar-meta { gap: 0 0.75rem; font-size: 0.875rem; }
+html[data-lang-mode="both"] .bar-row .bar-meta .tl .t-ja { font-size: 0.85em; }

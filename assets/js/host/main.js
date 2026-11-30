@@ -11,6 +11,7 @@ import { notice, roomForm } from '../play/join.js';
 import { createSettings, savedHostApi } from './settings.js';
 import { joinUrl, readyView } from './ready.js';
 import { beforeFirstMove, boardView, orderView } from './board.js';
+import { barsView } from './bars.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -41,12 +42,16 @@ const state = {
   roomError: null,   // E-201、E-202
   roomInput: '',     // 顯示錯誤後保留輸入的內容，不必重打
   data: null,        // 遊戲資料：route、souvenirs、meals、locations（落腳地圖鑑的名稱）
+  live: { editing: {}, idle: {} }, // 登記中與記錄員的閒置秒數：版本相同的回應也會更新
+  clockOffset: 0,    // 伺服器時間 − 這台裝置的時間（毫秒），「最後更新」以伺服器時間計算
 };
 let poller = null;
 let langButton = null;
 let settings = null;
 let viewKey = '';    // 畫面用到的資料沒有改變時不重畫（QR Code 不閃爍、焦點不跑掉）
 let redrawQr = null; // 準備中畫面的 QR Code 重畫函式
+let game = null;     // 遊戲中：buildState 的結果（重畫各組欄位時沿用）
+let barsBox = null;  // 遊戲中：各組欄位的容器（每秒更新最後更新的秒數）
 
 /** 目前使用的 Apps Script 網址：其他教師的網址優先，否則用 config.json 的網址 */
 const baseUrl = () => state.customApi ?? state.configUrl;
@@ -154,6 +159,8 @@ function render() {
 function renderBody() {
   const s = state.strings;
   redrawQr = null;
+  game = null;
+  barsBox = null;
   if (!state.room) {
     const form = roomForm(s, { value: state.roomInput, error: state.roomError, onSubmit: enterRoom });
     form.panel.classList.add('host-join');
@@ -190,15 +197,52 @@ function renderBody() {
   main.replaceChildren();
 }
 
-/** 遊戲中：出發順序（第一筆移動之前）、路線 */
+/** 遊戲中：出發順序（第一筆移動之前）、路線、各組欄位與即時動態 */
 function playingView() {
   const s = state.strings;
   const snap = state.snap;
-  const game = buildState({ room: snap.room, teams: snap.teams ?? [], records: snap.records ?? [] }, state.data);
+  game = buildState({ room: snap.room, teams: snap.teams ?? [], records: snap.records ?? [] }, state.data);
   const parts = [];
   if (beforeFirstMove(snap.records ?? [])) parts.push(orderView(s, game.order));
   parts.push(boardView(s, state.data, game));
+
+  const lower = document.createElement('div');
+  lower.className = 'host-main';
+  barsBox = document.createElement('section');
+  barsBox.className = 'host-bars';
+  const feedBox = document.createElement('section');
+  feedBox.className = 'host-feed';
+  const feedTitle = document.createElement('h2');
+  feedTitle.className = 'host-section-title';
+  appendBilingual(feedTitle, s['H-320']);
+  feedBox.append(feedTitle);
+  lower.append(barsBox, feedBox);
+  parts.push(lower);
+  renderBars();
   return parts;
+}
+
+/** 各組欄位：資料改變時與每秒（最後更新的秒數）重畫，只換掉這一區 */
+function renderBars() {
+  if (!game || !barsBox) return;
+  barsBox.replaceChildren(barsView(state.strings, {
+    game,
+    data: state.data,
+    snap: state.snap,
+    live: state.live,
+    now: Date.now() + state.clockOffset,
+  }));
+}
+
+/** 回應中的登記中與閒置秒數。完整的快照從 teams 取閒置秒數，版本相同的回應從 idle 取 */
+function updateLive(data) {
+  if (data.editing) state.live.editing = data.editing;
+  if (data.idle) state.live.idle = { ...state.live.idle, ...data.idle };
+  if (Array.isArray(data.teams)) {
+    state.live.idle = Object.fromEntries(data.teams.map((t) => [t.team, t.recorderIdle ?? null]));
+  }
+  const t = Date.parse(data.serverTime ?? '');
+  if (Number.isFinite(t)) state.clockOffset = t - Date.now();
 }
 
 // ---------- 流程 ----------
@@ -222,7 +266,10 @@ async function enterRoom(code) {
     leaveRoom('E-201');
     return;
   }
-  if (res.ok) state.snap = res.data;
+  if (res.ok) {
+    state.snap = res.data;
+    updateLive(res.data);
+  }
   // 連線錯誤時先進入房間，輪詢會自動再試
   writeText('session', ROOM_KEY, code);
   // 網址只留房間碼，重新整理後不必再輸入
@@ -274,10 +321,15 @@ function startPolling() {
 }
 
 function receive(data) {
-  // 版本相同時只有登記中的標示與閒置秒數，P3-1 的畫面用不到
-  if (data.same) return;
+  updateLive(data);
+  // 版本相同時只有登記中的標示與閒置秒數：只重畫各組欄位
+  if (data.same) {
+    renderBars();
+    return;
+  }
   state.snap = data;
   if (currentKey() !== viewKey) render();
+  else renderBars();
 }
 
 function pollError(res) {
@@ -337,6 +389,9 @@ async function start() {
       redrawQr?.();
     });
   });
+
+  // 各組欄位的「最後更新」每秒更新（只在遊戲中有內容）
+  setInterval(renderBars, 1000);
 
   // 網址的 ?room= 優先，其次是這個分頁保存的房間碼
   const param = new URLSearchParams(location.search).get('room');

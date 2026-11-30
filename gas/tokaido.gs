@@ -1235,6 +1235,8 @@ function statusFromRow(code, info) {
     settings: started ? info.settings : readSettings(false),
     prompts: started ? parseJson(r[c['問句']], {}) : {},
     plannedEnd: plannedEndIso(r[c['預定結束時刻']], info.plannedEndText),
+    // 第一次開始的時刻。主控頁的「最後更新」在該組還沒有紀錄時從這裡起算（D-150）
+    started: toIso(r[c['開始時間']]),
     reflectStart: toIso(r[c['反思開始時間']]),
     reflectMode: reflectMode,
     reflectLocked: !!locked,
@@ -1324,6 +1326,7 @@ function rebuildSnapshot(code, st) {
     settings: st.settings,
     prompts: st.prompts,
     plannedEnd: st.plannedEnd,
+    started: st.started,
     reflectStart: st.reflectStart,
     reflectMode: st.reflectMode,
     deadline: st.deadline,
