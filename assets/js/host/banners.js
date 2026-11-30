@@ -54,7 +54,7 @@ export function plannedLeft(room, settings, now) {
 
 /**
  * 関所的位置與規則（D-53）：V2 開啟、関所在第 4 段，全部的組抵達第 3 間旅館之後顯示，
- * 直到全部的組都越過関所為止（D-159 草案）
+ * 直到全部的組都越過関所為止（D-159）
  */
 function gateBanner(strings, game) {
   const s = game.settings;
@@ -74,7 +74,7 @@ function gateBanner(strings, game) {
 
 /**
  * 設定不是「關」，且有組在旅館等待其他組時（D-48）：列出那一段全班觸發的概念與次數（含未提示）。
- * 有組在不同旅館等待時，以最前面的旅館為準
+ * 有組在不同旅館等待時，以最前面的旅館（編號最大的）為準（D-159）
  */
 function conceptBanner(strings, game, conceptData) {
   if (game.settings.concepts === 'off') return null;
@@ -125,7 +125,7 @@ function reconcileBanner(strings, game) {
 
 /**
  * 開啟的變體與數值、問句的則數（D-04、D-76）。
- * 遊戲中的問句由 room.prompts 計算。準備中的房間要等伺服器提供「問句」分頁的現況（D-159 草案），沒有時不列這一行
+ * 遊戲中的問句由 room.prompts 計算。準備中的房間使用伺服器的 room.promptCounts（D-160），沒有時不列這一行
  */
 export function settingsBanner(strings, { settings, room, variantNames, promptDefaults }) {
   const { box, body } = banner('info', 'i');
@@ -167,6 +167,8 @@ function promptCounts(room, defaults) {
 
 /**
  * 遊戲中的橫幅。firstMoveDone：已有第一筆移動（之後不顯示房間設定，D-154）
+ * 由上往下依優先序排列（D-162 草案）：連線異常（第 5 段加入）、預定結束、尚未對帳、関所、概念、房間設定。
+ * 前三則影響現在要做的事，関所影響下一次移動，概念可以等到全部到齊再討論。超過上限時由 main.js 從最後一則拿掉
  */
 export function bannersView(strings, { game, room, now, conceptData, variantNames, promptDefaults, firstMoveDone }) {
   const list = [];

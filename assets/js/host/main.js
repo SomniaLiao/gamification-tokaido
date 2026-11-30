@@ -270,6 +270,29 @@ function renderBars() {
     promptDefaults: state.data.prompts,
     firstMoveDone: !beforeFirstMove(state.snap.records ?? []),
   }));
+  fitBanners();
+}
+
+// 同時顯示的橫幅最多 2 則（D-162 草案）
+const MAX_BANNERS = 2;
+// 即時動態至少保留的行數（以 rem 計，顯示比例改變時跟著縮放）
+const FEED_RESERVE_REM = 4;
+
+/**
+ * 右欄的高度固定（D-159），橫幅太多會把即時動態擠掉，甚至被裁掉。
+ * bannersView 已依優先序排列，這裡從最後一則（優先序最低）開始拿掉，
+ * 直到不超過上限、而且即時動態還留得下標題與 2 行。最上面的一則一定顯示
+ */
+function fitBanners() {
+  const box = bannersBox;
+  while (box.children.length > MAX_BANNERS) box.lastElementChild.remove();
+  const inner = box.parentElement;
+  if (!inner || !inner.clientHeight) return; // 還沒放進頁面時量不到
+  const title = inner.querySelector('.host-section-title');
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const gap = parseFloat(getComputedStyle(box).marginBottom) || 0;
+  const room = inner.clientHeight - (title?.offsetHeight ?? 0) - FEED_RESERVE_REM * rem - gap;
+  while (box.children.length > 1 && box.offsetHeight > room) box.lastElementChild.remove();
 }
 
 /** 回應中的登記中與閒置秒數。完整的快照從 teams 取閒置秒數，版本相同的回應從 idle 取 */
