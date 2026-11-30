@@ -19,6 +19,8 @@ import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from 
 import { confirmBox, menuBar, recordsPanel, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
 import { edoReconcile, innSummary, reconcileCounts } from './summary.js';
 import { hideConceptLabel, showConceptLabel } from './concept-label.js';
+import { awardNamesFrom, isEarly, settleView } from './settle.js';
+import { settle } from '../game/score.js';
 import { concepts } from '../game/concepts.js';
 import { saveJourney } from './journey.js';
 import { claimPanel, handoverCode, handoverPanel, orphanPanel, takeoverBox } from './handover.js';
@@ -319,6 +321,13 @@ function renderView() {
     main.replaceChildren(...parts);
     return;
   }
+  if (room.status === 'reflecting' || room.status === 'closed') {
+    // 結算畫面（第 10.8 節第三、四點）。已關閉的房間也顯示結果（D-184）
+    hideConceptLabel();
+    parts.push(settleScreen());
+    main.replaceChildren(...parts);
+    return;
+  }
   if (room.status !== 'playing') {
     main.replaceChildren(...parts);
     return;
@@ -385,6 +394,26 @@ function gameStateWithout(rootId) {
   const drop = new Set([rootId]);
   for (const r of records) if (r.kind === 'edit' && drop.has(r.target)) drop.add(r.id);
   return buildState({ room: state.snap.room, teams: state.snap.teams, records: records.filter((r) => !drop.has(r.id)) }, state.data);
+}
+
+/**
+ * 結算畫面：只用伺服器上的紀錄計算（本機還沒送出的不計入，第 8.6 節第五點）。
+ * 提前結束時，本機還沒送出的紀錄與填寫中的草稿列為「未計入」（第 10.8 節第四點）
+ */
+function settleScreen() {
+  const snap = state.snap;
+  const game = buildState({ room: snap.room, teams: snap.teams, records: snap.records }, state.data);
+  const result = settle(game, state.data, { early: isEarly(game) });
+  const known = new Set(snap.records.map((r) => r.id));
+  const pending = queue && state.role === 'recorder' ? queue.pending().map((x) => x.rec) : [];
+  const records = [...sent, ...pending].filter((r) => !known.has(r.id) && r.at);
+  return settleView(state.strings, result, {
+    team: state.team,
+    game,
+    data: state.data,
+    awardNames: state.data.awardNames,
+    unsent: { records, draft: state.role === 'recorder' && Boolean(state.draft && state.selected) },
+  });
 }
 
 /** 位置的名稱（落腳地圖鑑的名稱） */
@@ -1605,7 +1634,10 @@ async function start() {
       }
     };
     walk(guide);
-    state.data = { route, souvenirs, meals, learn, locations, prompts: prompts.prompts, concepts: conceptData.concepts };
+    state.data = {
+      route, souvenirs, meals, learn, locations, prompts: prompts.prompts, concepts: conceptData.concepts,
+      awardNames: awardNamesFrom(guide), // 成就獎賞的名稱（說明頁的 G5-21，D-180）
+    };
   } catch {
     showLoadError();
     return;

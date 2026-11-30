@@ -387,3 +387,38 @@ html[data-lang-mode="both"] .concept-label-btn .t-ja { color: inherit; }
 .inn-concept-count { font-family: var(--font-code); font-weight: 700; color: var(--c-tetsukon); }
 .inn-concept-note { font-size: 0.875rem; color: var(--c-kurotsurubami); }
 html[data-lang-mode="both"] .inn-concept-note .t-ja { color: inherit; }
+
+/* ---------- 結算畫面（P3-5，第 10.8 節第三、四點） ---------- */
+.settle { margin: 0.9rem 0.75rem 6rem; }
+.settle-title { margin: 0 0 0.5rem; color: var(--c-tetsukon); font-size: 1.75rem; }
+html[data-lang-mode="both"] .settle-title .t-ja { font-size: 1.125rem; color: inherit; }
+.settle-early { margin: 0 0 0.75rem; padding: 0.6rem 0.8rem; border-left: 4px solid var(--c-yamabuki); background: var(--c-torinoko); }
+.settle-sec { margin-top: 1.25rem; }
+.settle-h { margin: 0 0 0.4rem; color: var(--c-tetsukon); font-size: 1.125rem; }
+html[data-lang-mode="both"] .settle-h .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .settle-h .t-ja { font-size: 0.875rem; color: inherit; }
+.settle-table { width: 100%; border-collapse: collapse; }
+.settle-table th, .settle-table td { padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--c-neri); text-align: left; font-weight: 400; vertical-align: middle; }
+.settle-table td:last-child { text-align: right; font-family: var(--font-code); font-weight: 700; }
+.settle-table .settle-total th, .settle-table .settle-total td { border-top: 2px solid var(--c-tetsukon); font-weight: 700; }
+.settle-ranking tr.is-mine { background: var(--c-hakuji); }
+.settle-ranking .settle-rank { white-space: nowrap; font-weight: 700; color: var(--c-tetsukon); }
+.settle-ranking td:last-child { text-align: left; font-family: inherit; font-weight: 400; }
+.settle-ranking td.settle-num { text-align: right; font-family: var(--font-code); font-weight: 700; }
+.settle-tie { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--c-kurotsurubami); }
+.settle-awards, .settle-donation, .settle-groups { margin: 0; padding: 0; list-style: none; }
+.settle-awards li, .settle-donation li { display: flex; flex-wrap: wrap; gap: 0.3rem 0.75rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--c-neri); }
+.settle-award-name { min-width: 6rem; font-weight: 700; }
+.settle-none { color: var(--c-kurotsurubami); }
+.settle-num { font-family: var(--font-code); font-weight: 700; }
+.settle-gain { color: var(--c-chitose); font-weight: 700; }
+.settle-groups { counter-reset: grp; }
+.settle-groups li { counter-increment: grp; padding: 0.3rem 0; border-bottom: 1px solid var(--c-neri); }
+.settle-groups li::before { content: counter(grp) ". "; font-family: var(--font-code); color: var(--c-kurotsurubami); }
+.settle-unsent { padding: 0.6rem 0.8rem; border-left: 4px solid var(--c-kokihi); background: var(--c-hakuji); }
+.settle-team { display: inline-flex; gap: 0.4rem; align-items: center; }
+/* 中日並列時，表格的項目名稱排成一行（中文／日文），表格不會太長 */
+html[data-lang-mode="both"] .settle-table th > .t,
+html[data-lang-mode="both"] .settle-table th > .t-ja { display: inline; margin: 0; }
+html[data-lang-mode="both"] .settle-table th > .t-ja { font-size: 0.875em; color: var(--c-matsuba); }
+html[data-lang-mode="both"] .settle-table th > .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; color: var(--c-kurotsurubami); }
