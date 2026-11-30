@@ -65,7 +65,8 @@ let alertsBox = null; // 遊戲中：畫面高度不足時路線上方的彙整�
 let bannersBox = null; // 遊戲中：橫幅（第 11.4 節），放在即時動態的上方
 let qrDialog = null;  // 頁首的〔QR〕與放大畫面（D-151）
 let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
-let feedTop = 0;      // 即時動態的捲動位置：有新紀錄而整個重畫時，維持老師正在看的位置
+let feedTop = 0;      // 即時動態的捲動位置（0 為最上面）
+let feedAnchor = null; // 已往下捲時，正在看的那一行 { key, offset }：重畫後讓它留在原處（D-168）
 
 /** 目前使用的 Apps Script 網址：其他教師的網址優先，否則用 config.json 的網址 */
 const baseUrl = () => state.customApi ?? state.configUrl;
@@ -218,7 +219,7 @@ function renderBody() {
   if (state.snap.room.status === 'playing') {
     main.replaceChildren(...playingView());
     // 放進頁面之後才能設定捲動位置
-    if (feedClip) feedClip.scrollTop = feedTop;
+    if (feedClip) restoreFeed(feedClip);
     return;
   }
   // 反思中、已關閉的畫面在 P3-5 之後加入。目前只在頁首顯示狀態
@@ -263,7 +264,7 @@ function playingView() {
   feedScroll.setAttribute('role', 'region');
   feedTitle.id = 'host-feed-title';
   feedScroll.setAttribute('aria-labelledby', 'host-feed-title');
-  feedScroll.addEventListener('scroll', () => { feedTop = feedScroll.scrollTop; });
+  feedScroll.addEventListener('scroll', () => rememberFeed(feedScroll));
   feedClip = feedScroll;
   feedScroll.append(feedView(s, { game, data: state.data, snap }));
   // 右欄的內容放在絕對定位的內層：右欄的高度只由左側的各組欄位決定，橫幅與動態都不會把畫面撐高
@@ -275,6 +276,37 @@ function playingView() {
   parts.push(lower);
   renderBars();
   return parts;
+}
+
+/**
+ * 記下即時動態的捲動狀態（D-168）。在最上面時只記 0：重畫後維持在最上面，新紀錄直接出現。
+ * 已往下捲時，記下畫面最上方看得到的那一行，以及它與捲動區頂端的距離
+ */
+function rememberFeed(clip) {
+  feedTop = clip.scrollTop;
+  feedAnchor = null;
+  if (feedTop <= 0) return;
+  for (const li of clip.querySelectorAll('li[data-key]')) {
+    if (li.offsetTop + li.offsetHeight > feedTop) {
+      feedAnchor = { key: li.dataset.key, offset: li.offsetTop - feedTop };
+      return;
+    }
+  }
+}
+
+/**
+ * 重畫後恢復捲動位置。新紀錄加在最上面，同樣的 scrollTop 會讓內容往下跑一行，
+ * 所以改以記下的那一行為準：讓它回到原本與頂端的距離，正在看的幾行不被推走。
+ * 那一行已不在（作廢、超過 30 行被擠掉）時，退回原本的 scrollTop
+ */
+function restoreFeed(clip) {
+  if (feedTop <= 0) {
+    clip.scrollTop = 0;
+    return;
+  }
+  const li = feedAnchor ? [...clip.querySelectorAll('li[data-key]')].find((x) => x.dataset.key === feedAnchor.key) : null;
+  clip.scrollTop = li ? li.offsetTop - feedAnchor.offset : feedTop;
+  rememberFeed(clip);
 }
 
 /** 各組欄位與彙整列：資料改變時與每秒（最後更新的秒數）重畫，只換掉這兩區 */
@@ -453,6 +485,7 @@ function pollError(res) {
 /** 換房間或回到輸入房間碼時：離開離線模式，清除輸入過的總分 */
 function resetOffline() {
   feedTop = 0; // 換房間時即時動態從最上面開始
+  feedAnchor = null;
   state.offline = false;
   state.lastOk = Date.now();
   offlineTotals.clear();

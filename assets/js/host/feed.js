@@ -76,9 +76,13 @@ function scoreGain(snap, data, rec) {
   return total(after) - total(before);
 }
 
-/** 一行：文字（雙語），可加行尾的得分與概念名稱 */
-function line(strings, text, { small = false, gain = 0, concept = null } = {}) {
+/**
+ * 一行：文字（雙語），可加行尾的得分與概念名稱。
+ * key：這一行的識別（紀錄編號加上行的種類）。重畫後以它找回老師正在看的那一行（D-168）
+ */
+function line(strings, text, { small = false, gain = 0, concept = null, key = '' } = {}) {
   const li = el('li', small ? 'feed-small' : '');
+  li.dataset.key = key;
   const main = el('span', 'feed-text');
   appendBilingual(main, text);
   li.append(main);
@@ -121,7 +125,7 @@ export function feedView(strings, { game, data, snap }) {
       const vars = rec.kind === 'supplement' ? { n: 1 }
         : rec.kind === 'adjust' ? { delta: rec.body?.delta > 0 ? `+${rec.body.delta}` : String(rec.body?.delta ?? '') } : {};
       const text = fillText(strings[SMALL_IDS[rec.kind]], vars);
-      list.append(line(strings, { zh: `${teamName.zh} ${text.zh}`, ja: `${teamName.ja} ${text.ja}` }, { small: true }));
+      list.append(line(strings, { zh: `${teamName.zh} ${text.zh}`, ja: `${teamName.ja} ${text.ja}` }, { small: true, key: rec.id }));
       continue;
     }
     if (rec.kind !== 'move') continue;
@@ -129,15 +133,16 @@ export function feedView(strings, { game, data, snap }) {
     const kind = firstPano.get(rec.id);
     if (kind !== undefined) {
       const panoKind = kind ?? rec.body?.act?.pano ?? game.route.places.get(rec.at)?.kind;
-      list.append(line(strings, fillText(strings['H-333'], { team: teamName, name: titles.get(panoKind) ?? { zh: '', ja: '' } })));
+      list.append(line(strings, fillText(strings['H-333'], { team: teamName, name: titles.get(panoKind) ?? { zh: '', ja: '' } }), { key: `${rec.id}:pano` }));
     }
     const main = moveText(strings, data, game, rec);
     const k = conceptOf.get(rec.id);
     list.append(line(strings, fillText(strings[main.id], main.vars), {
       gain: scoreGain(snap, data, rec),
       concept: k ? conceptName.get(k) : null,
+      key: rec.id,
     }));
-    if (rec.body?.gate === 'pay' && rec.at !== 'GATE') list.append(line(strings, fillText(strings['H-331'], { team: teamName })));
+    if (rec.body?.gate === 'pay' && rec.at !== 'GATE') list.append(line(strings, fillText(strings['H-331'], { team: teamName }), { key: `${rec.id}:gate` }));
   }
   // 附加行可能讓總數超過 30 行，多的刪掉
   while (list.childElementCount > MAX_LINES) list.lastElementChild.remove();
