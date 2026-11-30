@@ -1,6 +1,6 @@
 // 主控頁 host.html 的進入點（規格書第 4.4、11 節）。
 // P3-1：輸入房間碼、〔⚙〕設定、準備中畫面（QR Code 與已加入的組）、頁首的房間狀態。
-// P3-2：遊戲中的路線、各組欄位、即時動態、橫幅。反思中、已關閉的畫面在 P3-5 之後加入。
+// P3-2：遊戲中的路線、各組欄位、即時動態、橫幅。P3-5：反思中、已關閉的結算（動畫與分數明細表）。
 // 主控頁只負責顯示，不送出任何改變房間狀態的請求（D-39）
 
 import { createApi } from '../api.js';
@@ -18,6 +18,10 @@ import { offlineView } from './offline.js';
 import { createSoundButton } from '../sound.js';
 import { showStartScreen } from '../start-screen.js';
 import { applyVisuals, blinkTurn, capturePieces, diffEvents, playSounds } from './effects.js';
+import { settleAnimation, settleTable } from './settle.js';
+import { awardNamesFrom, isEarly } from '../play/settle.js';
+import { settle } from '../game/score.js';
+import { reducedMotion } from '../motion.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -71,6 +75,8 @@ let soundButton = null; // 頁首的「🔊 音效／🔇 靜音」（第 5.6 �
 let fxLayer = null;    // 遊戲中：浮出「+N 分」的外層（各組欄位每秒重畫，動畫放在這裡才不會被打斷，D-172）
 let barsHold = 0;     // 分數跳動中：這個時刻之前不重畫各組欄位
 let lastScorer = null; // 最後得分的組：分數以朱色顯示，保持到下一組得分（D-174）
+let settleNext = false;  // 下一次畫結算時播動畫：只在看到遊戲中變成反思中的那一次（D-183）
+let settleAnimating = false; // 結算動畫播放中：輪詢重畫時不換掉動畫
 let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
 let feedTop = 0;      // 即時動態的捲動位置（0 為最上面）
 let feedAnchor = null; // 已往下捲時，正在看的那一行 { key, offset }：重畫後讓它留在原處（D-168）
@@ -232,8 +238,38 @@ function renderBody() {
     blinkTurn(main.querySelector('.host-route'));
     return;
   }
-  // 反思中、已關閉的畫面在 P3-5 之後加入。目前只在頁首顯示狀態
+  if (state.snap.room.status === 'reflecting' || state.snap.room.status === 'closed') {
+    renderSettle();
+    return;
+  }
   main.replaceChildren();
+}
+
+/**
+ * 結算（第 11.5 節）：看到遊戲中變成反思中的那一次播放動畫，其他時候直接顯示分數明細表（D-183、D-184）。
+ * 減少動態效果時直接顯示明細表。只以伺服器上的紀錄計算
+ */
+function renderSettle() {
+  if (settleAnimating) return; // 動畫播放中，讀取到新的快照也不換掉
+  const s = state.strings;
+  const snap = state.snap;
+  const g = buildState({ room: snap.room, teams: snap.teams ?? [], records: snap.records ?? [] }, state.data);
+  const result = settle(g, state.data, { early: isEarly(g) });
+  if (settleNext && !reducedMotion()) {
+    settleNext = false;
+    settleAnimating = true;
+    const anim = settleAnimation(s, result, {
+      awardNames: state.data.awardNames,
+      onDone: () => {
+        settleAnimating = false;
+        render();
+      },
+    });
+    main.replaceChildren(anim.panel);
+    return;
+  }
+  settleNext = false;
+  main.replaceChildren(settleTable(s, result, { game: g, data: state.data }));
 }
 
 /** 遊戲中：出發順序（第一筆移動之前）、路線、各組欄位與即時動態 */
@@ -482,6 +518,8 @@ function receive(data) {
   }
   const prevGame = game;
   const prevSnap = state.snap;
+  // 看到房間從遊戲中變成反思中：播放結算動畫（D-183）
+  if (prevSnap?.room?.status === 'playing' && data.room?.status === 'reflecting') settleNext = true;
   state.snap = data;
   if (currentKey() !== viewKey) {
     // 重畫之前記下棋子的位置：重畫後從舊位置沿路線移動到新位置
@@ -523,6 +561,8 @@ function pollError(res) {
 
 /** 換房間或回到輸入房間碼時：離開離線模式，清除輸入過的總分 */
 function resetOffline() {
+  settleNext = false;
+  settleAnimating = false;
   feedTop = 0; // 換房間時即時動態從最上面開始
   lastScorer = null;
   feedAnchor = null;
@@ -585,6 +625,7 @@ async function start() {
       concepts: conceptData.concepts,
       prompts: promptData.prompts,           // 問句的網站預設（房間設定橫幅的則數）
       variantNames: variantNamesFrom(guide), // 變體的名稱（G4-10 至 G4-40）
+      awardNames: awardNamesFrom(guide),     // 成就獎賞的名稱（G5-21，D-180）
     };
   } catch {
     showLoadError();

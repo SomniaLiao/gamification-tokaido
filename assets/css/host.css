@@ -465,3 +465,67 @@ html[data-lang-mode="ja"] .score-float .t-ja { display: inline; }
 .bar-flash { position: absolute; inset: -0.15rem -0.5rem; z-index: 0; border-radius: 8px; background: var(--c-torinoko); opacity: 0; pointer-events: none; }
 /* 最後得分的組的分數（D-174）：朱色。色票規定朱色只用於 24px 以上的粗體，分數為 2.1rem 粗體 */
 .bar-score.is-last-scorer { color: var(--c-shu); }
+
+/* ---------- 結算（P3-5，第 11.5 節） ---------- */
+.hs-anim { position: relative; min-height: calc(100dvh - 8rem); padding: 1.5rem 2rem; overflow: hidden; }
+.hs-stage { position: relative; z-index: 1; display: grid; gap: 1.5rem; justify-items: center; text-align: center; }
+.hs-sakura { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.hs-skip { position: absolute; right: 1.5rem; bottom: 1.25rem; z-index: 3; }
+.hs-title { margin: 0; color: var(--c-tetsukon); font-size: 3rem; line-height: 1.2; }
+html[data-lang-mode="both"] .hs-title .t-ja { font-size: 1.5rem; color: inherit; }
+.hs-early { display: block; margin-top: 0.25rem; color: var(--c-kokihi); font-size: 1.375rem; }
+.hs-sec { display: grid; gap: 1rem; justify-items: center; }
+.hs-h { margin: 0; color: var(--c-tetsukon); font-size: 1.75rem; }
+html[data-lang-mode="both"] .hs-h .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .hs-h .t-ja { font-size: 1.125rem; color: inherit; }
+.hs-cards { display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: center; perspective: 800px; }
+.hs-card { display: grid; gap: 0.75rem; justify-items: center; width: 12rem; min-height: 9rem; padding: 1rem; border: 3px solid var(--c-shu); border-radius: 12px; background: var(--c-gofun); }
+.hs-card-name { font-size: 1.5rem; font-weight: 700; color: var(--c-tetsukon); }
+html[data-lang-mode="both"] .hs-card-name .t-ja { font-size: 1rem; color: inherit; }
+.hs-card-winners { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
+.hs-card-winners .team-seal { font-size: 1.5rem; }
+.hs-none { color: var(--c-kurotsurubami); font-size: 1.125rem; }
+.hs-donation, .hs-ranking { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; min-width: min(36rem, 100%); }
+.hs-donation li, .hs-ranking li { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--c-neri); font-size: 1.5rem; }
+.hs-ranking li.is-first { border: 3px solid var(--c-shu); border-radius: 12px; background: var(--c-torinoko); font-size: 1.875rem; }
+.hs-rank { min-width: 5em; font-weight: 700; color: var(--c-tetsukon); }
+.hs-team { display: inline-flex; gap: 0.5rem; align-items: center; font-weight: 700; }
+.hs-num { margin-left: auto; font-family: var(--font-code); font-weight: 700; color: var(--c-tetsukon); }
+.hs-gain { margin-left: auto; color: var(--c-shu); font-weight: 700; }
+/* 分數明細表 */
+.hs-table-box { display: grid; gap: 1rem; padding: 1.25rem 1.5rem; }
+.hs-table-box .hs-title { font-size: 2rem; }
+.hs-table { width: 100%; border-collapse: collapse; font-size: 1.0625rem; }
+.hs-table th, .hs-table td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--c-neri); text-align: left; font-weight: 400; vertical-align: middle; }
+.hs-table thead th { font-size: 0.875rem; color: var(--c-kurotsurubami); vertical-align: bottom; }
+html[data-lang-mode="both"] .hs-table thead th .t-ja { color: inherit; font-size: 0.8125rem; }
+.hs-table .hs-num { text-align: right; }
+.hs-table .hs-total { font-weight: 700; color: var(--c-tetsukon); }
+.hs-table td.hs-total { font-size: 1.5rem; }
+.hs-table .hs-rank { white-space: nowrap; }
+.hs-tie { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--c-kurotsurubami); }
+.hs-title.is-small { font-size: 1.75rem; }
+html[data-lang-mode="both"] .hs-title.is-small .t-ja { font-size: 1rem; }
+.hs-title.is-small .hs-early { font-size: 1rem; }
+.hs-anim { padding-top: 1rem; }
+.hs-stage { gap: 1rem; }
+.hs-donation li, .hs-ranking li { padding: 0.35rem 1rem; font-size: 1.375rem; }
+.hs-ranking li.is-first { font-size: 1.625rem; }
+.hs-ranking .team-label-name, .hs-donation .team-label-name { display: inline; }
+html[data-lang-mode="both"] .hs-ranking .team-label-name .t-ja, html[data-lang-mode="both"] .hs-donation .team-label-name .t-ja { display: inline; margin-left: 0.5em; font-size: 0.7em; color: var(--c-matsuba); }
+/* 分數明細表上方的標題排成一行：5 組時 1280×720 也放得下 */
+.hs-table-box { gap: 0.6rem; padding: 0.75rem 1.5rem; }
+.hs-table-box .hs-title { font-size: 1.625rem; }
+.hs-table-box .hs-title > .t, .hs-table-box .hs-title > .t-ja, .hs-table-box .hs-early { display: inline; margin: 0 0.6em 0 0; }
+html[data-lang-mode="both"] .hs-table-box .hs-title > .t-ja { font-size: 1rem; }
+.hs-table-box .hs-early { font-size: 1rem; }
+.hs-table-box .hs-early .t, .hs-table-box .hs-early .t-ja { display: inline; margin-right: 0.4em; }
+.hs-table th, .hs-table td { padding: 0.35rem 0.5rem; }
+/* 動畫中縮小後的標題排成一行，名次的列緊湊一些：5 組時 1280×720 也放得下 */
+.hs-title.is-small > .t, .hs-title.is-small > .t-ja, .hs-title.is-small .hs-early { display: inline; margin: 0 0.6em 0 0; }
+.hs-title.is-small .hs-early .t, .hs-title.is-small .hs-early .t-ja { display: inline; margin-right: 0.4em; }
+.hs-sec { gap: 0.6rem; }
+.hs-donation, .hs-ranking { gap: 0.3rem; }
+.hs-donation li, .hs-ranking li { padding: 0.25rem 1rem; font-size: 1.25rem; }
+.hs-ranking li.is-first { font-size: 1.5rem; }
+.hs-ranking .team-seal, .hs-donation .team-seal { font-size: 0.9em; }

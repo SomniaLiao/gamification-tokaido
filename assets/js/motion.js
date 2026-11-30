@@ -109,3 +109,66 @@ export function blink(el) {
     { opacity: 1 }, { opacity: 0.25 }, { opacity: 1 },
   ], { duration: 1100, iterations: Infinity, easing: 'ease-in-out' });
 }
+
+/**
+ * 櫻吹雪（主控頁結算的第 1 名，第 5.5 節）：在 Canvas 上自繪花瓣飄落，不使用套件。
+ * 減少動態效果時不畫。回傳停止的函式。duration 毫秒後自動停止並清除畫面
+ */
+export function sakura(canvas, duration = 5000) {
+  if (!canvas || reducedMotion() || typeof canvas.getContext !== 'function') return () => {};
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return () => {};
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(rect.width * dpr));
+  canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  ctx.scale(dpr, dpr);
+  const w = rect.width;
+  const h = rect.height;
+  const colors = ['#F6C1CC', '#F4A7B9', '#FBD9E0', '#EFA0B4'];
+  const petals = Array.from({ length: 70 }, () => ({
+    x: Math.random() * w,
+    y: -Math.random() * h * 0.6,
+    r: 5 + Math.random() * 6,
+    vy: 40 + Math.random() * 60,   // 每秒落下的距離
+    vx: -20 + Math.random() * 40,
+    sway: Math.random() * Math.PI * 2,
+    spin: Math.random() * Math.PI * 2,
+    color: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  let last = performance.now();
+  const start = last;
+  let frame = 0;
+  let stopped = false;
+  const draw = (now) => {
+    if (stopped) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    ctx.clearRect(0, 0, w, h);
+    const fade = Math.min(1, Math.max(0, (start + duration - now) / 800)); // 最後 0.8 秒淡出
+    for (const p of petals) {
+      p.sway += dt * 2;
+      p.spin += dt * 3;
+      p.x += (p.vx + Math.sin(p.sway) * 25) * dt;
+      p.y += p.vy * dt;
+      if (p.y > h + 20) { p.y = -20; p.x = Math.random() * w; }
+      ctx.save();
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.spin);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.r, p.r * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (now - start < duration) frame = requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, w, h);
+  };
+  frame = requestAnimationFrame(draw);
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(frame);
+    ctx.clearRect(0, 0, w, h);
+  };
+}
