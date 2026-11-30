@@ -12,6 +12,7 @@ import { createSettings, savedHostApi } from './settings.js';
 import { joinUrl, readyView } from './ready.js';
 import { beforeFirstMove, boardView, orderView } from './board.js';
 import { alertsView, barsView } from './bars.js';
+import { feedView } from './feed.js';
 import { buildState } from '../game/state.js';
 
 // 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
@@ -221,7 +222,11 @@ function playingView() {
   const feedTitle = document.createElement('h2');
   feedTitle.className = 'host-section-title';
   appendBilingual(feedTitle, s['H-320']);
-  feedBox.append(feedTitle);
+  // 即時動態只在快照內容改變時重畫（每秒的更新只換各組欄位）
+  const feedScroll = document.createElement('div');
+  feedScroll.className = 'feed-clip';
+  feedScroll.append(feedView(s, { game, data: state.data, snap }));
+  feedBox.append(feedTitle, feedScroll);
   lower.append(barsBox, feedBox);
   parts.push(lower);
   renderBars();
@@ -354,8 +359,8 @@ async function start() {
   langButton = createLangButton(state.strings['UI-08']);
   try {
     // 遊戲中使用的資料。落腳地圖鑑（說明頁第 3 章）提供位置的名稱
-    const [route, souvenirs, meals, guide] = await Promise.all(
-      ['route', 'souvenirs', 'meals', 'guide'].map((n) => loadJson(`content/${n}.json`)));
+    const [route, souvenirs, meals, guide, conceptData] = await Promise.all(
+      ['route', 'souvenirs', 'meals', 'guide', 'concepts'].map((n) => loadJson(`content/${n}.json`)));
     const locations = [];
     const walk = (o) => {
       if (Array.isArray(o)) o.forEach(walk);
@@ -365,7 +370,7 @@ async function start() {
       }
     };
     walk(guide);
-    state.data = { route, souvenirs, meals, locations };
+    state.data = { route, souvenirs, meals, locations, concepts: conceptData.concepts };
   } catch {
     showLoadError();
     return;

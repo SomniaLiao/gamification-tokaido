@@ -338,3 +338,22 @@ html[data-lang-mode="both"] .bar-row .bar-meta .tl .t-ja { font-size: 0.85em; }
 .host-alert .is-late { color: var(--c-kokihi); font-weight: 700; }
 .host-alert .flag-lost { color: var(--c-kokihi); }
 html[data-lang-mode="both"] .host-alert .tl .t-ja { color: inherit; font-size: 0.85em; }
+
+/* ---------- 即時動態（P3-2 第 3 段，第 11.3 節第三點、D-149） ---------- */
+/* 動態的高度不撐高畫面：與各組欄位同高，超出的舊動態在下方淡出（DOM 中最多 30 行） */
+.host-feed { position: relative; display: grid; grid-template-rows: auto 1fr; min-height: 100%; }
+.feed-clip { position: relative; min-height: 6rem; overflow: hidden; }
+.feed-clip > .feed { position: absolute; inset: 0 0 auto; mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+.host-feed .feed li { display: flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: baseline; padding: 0.2rem 0; font-size: 1rem; line-height: 1.4; }
+.host-feed .feed .feed-text { flex: 1 1 auto; min-width: 0; }
+html[data-lang-mode="both"] .host-feed .feed .feed-text .t-ja { margin-top: 0; font-size: 0.85em; }
+/* 修改、補登等：小字、次要文字色 */
+.host-feed .feed li.feed-small { font-size: 0.875rem; color: var(--c-kurotsurubami); }
+html[data-lang-mode="both"] .host-feed .feed li.feed-small .t-ja { color: inherit; }
+/* 得分：千歳緑粗體。概念名稱：鉄紺粗體（既有的 .feed-concept） */
+.feed-gain { color: var(--c-chitose); font-weight: 700; white-space: nowrap; }
+.feed-concept { white-space: nowrap; }
+html[data-lang-mode="both"] .host-feed .feed :is(.feed-gain, .feed-concept) .t-ja { color: inherit; }
+/* 動態欄與各組欄位同高（動態本身不撐高，見上方的 .feed-clip） */
+.host-main { align-items: stretch; }
+.host-feed { min-height: 0; }
