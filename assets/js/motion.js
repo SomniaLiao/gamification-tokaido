@@ -75,6 +75,24 @@ export function glow(el) {
   ], { duration: 1500, easing: 'ease-out' });
 }
 
+/** 主控頁的旅館印章：投影時要看得到，從 3.5 倍大壓下來（約 0.9 秒，D-172） */
+export function stampDownBig(el) {
+  return run(el, [
+    { transform: 'scale(3.5) rotate(-20deg)', opacity: 0 },
+    { transform: 'scale(3.5) rotate(-20deg)', opacity: 0.9, offset: 0.25 },
+    { transform: 'scale(0.9) rotate(-4deg)', opacity: 1, offset: 0.75 },
+    { transform: 'scale(1) rotate(0)', opacity: 1 },
+  ], { duration: 900, easing: 'ease-in', fill: 'backwards' });
+}
+
+/** 朱色的外框閃一圈（主控頁抵達旅館時，路線上那間旅館的方形印章，D-172） */
+export function ring(el) {
+  return run(el, [
+    { boxShadow: '0 0 0 0 rgb(235 97 1 / 0.9)' },
+    { boxShadow: '0 0 0 0.6rem rgb(235 97 1 / 0)' },
+  ], { duration: 900, iterations: 2, easing: 'ease-out' });
+}
+
 /** 浮出後淡出（主控頁的「+N 分」，D-172）。動畫結束後由呼叫端移除元素 */
 export function floatOut(el, delay = 0) {
   return run(el, [

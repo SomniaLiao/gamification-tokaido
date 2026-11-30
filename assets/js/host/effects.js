@@ -7,7 +7,7 @@ import { appendBilingual } from '../i18n.js';
 import { teamScore } from '../game/score.js';
 import { currentTurn } from '../game/state.js';
 import { play } from '../sound.js';
-import { blink, bumpTwice, glow, reducedMotion, stampDown } from '../motion.js';
+import { blink, bumpTwice, glow, reducedMotion, ring, stampDownBig } from '../motion.js';
 
 const INN_RE = /^INN-[1-4]$/;
 
@@ -160,11 +160,15 @@ function scoreFx(strings, barsBox, layer, gains) {
   }
 }
 
-/** 抵達旅館：路線上那間旅館的抵達順序中，該組的圓章蓋下（D-172） */
+/**
+ * 抵達旅館：路線上那間旅館的抵達順序中，該組的圓章從大壓下來，
+ * 旅館的方形印章同時閃一圈朱色的外框（D-172）
+ */
 function stampFx(route, arrivals) {
   for (const a of arrivals) {
-    const seal = route?.querySelector(`.stop[data-id="${a.inn}"] .inn-order .team-seal[data-team="${a.team}"]`);
-    stampDown(seal);
+    const stop = route?.querySelector(`.stop[data-id="${a.inn}"]`);
+    stampDownBig(stop?.querySelector(`.inn-order .team-seal[data-team="${a.team}"]`));
+    ring(stop?.querySelector('.stamp'));
   }
 }
 
