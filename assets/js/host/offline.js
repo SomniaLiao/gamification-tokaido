@@ -58,12 +58,19 @@ export function offlineView(strings, { order, values }) {
     // 報讀軟體讀「組名 總分」
     input.setAttribute('aria-labelledby', `${name.id} offline-total-head`);
     input.value = values.get(team) ?? '';
-    input.addEventListener('input', () => {
+    const apply = () => {
       const text = cleanTotal(input.value);
       if (text !== input.value) input.value = text;
       if (text) values.set(team, text);
       else values.delete(team);
+    };
+    // 中日文輸入法組字中（全形數字還沒確定）不改寫欄位：組字中改掉的話，
+    // 輸入法確定時會再送一次同樣的字，按「７」變成「77」。確定之後（compositionend）再整理
+    input.addEventListener('input', (event) => {
+      if (event.isComposing) return;
+      apply();
     });
+    input.addEventListener('compositionend', apply);
     cell.append(input);
     row.append(name, cell);
   }
