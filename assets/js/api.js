@@ -36,6 +36,7 @@ export function createApi(deps = {}) {
     window: deps.window ?? (typeof window === 'undefined' ? undefined : window),
     crypto: deps.crypto ?? globalThis.crypto,
     location: deps.location ?? globalThis.location,
+    navigator: deps.navigator ?? globalThis.navigator, // 離開頁面時的 sendBeacon
   };
 
   // ---------- 伺服器網址 ----------
@@ -448,19 +449,27 @@ export function createApi(deps = {}) {
       },
       /**
        * 離開頁面時（上一頁、連到說明頁）送出草稿 null（D-167 補註）。
-       * 頁面關掉後一般的請求會被中斷，改用 keepalive：瀏覽器在頁面離開後仍把這一次送完。
-       * 不等回應，失敗時由伺服器的 10 秒心跳判斷收尾
+       * 頁面關掉後一般的請求會被中斷：優先用 sendBeacon（瀏覽器專為離開頁面時送出資料設計，
+       * 頁面關掉後由瀏覽器在背景送完），不支援或排不進去時改用 keepalive 的 fetch。
+       * 內容為 text/plain，不觸發預檢。不等回應，失敗時由伺服器的 10 秒心跳收尾
        */
       closeOnLeave() {
         if (timer !== null) env.clearTimeout(timer);
         timer = null;
         has = false;
         last = env.now();
+        const body = JSON.stringify({ a: 'draft', room: options.room, token: options.getToken(), draft: null });
+        try {
+          const beacon = env.navigator?.sendBeacon;
+          if (beacon && beacon.call(env.navigator, options.base, new Blob([body], { type: 'text/plain;charset=utf-8' }))) return;
+        } catch {
+          // sendBeacon 失敗時改用下面的 fetch
+        }
         try {
           env.fetch(options.base, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ a: 'draft', room: options.room, token: options.getToken(), draft: null }),
+            body,
             keepalive: true,
           }).catch(() => {});
         } catch {

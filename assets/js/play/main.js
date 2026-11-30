@@ -1296,7 +1296,9 @@ function startQueue() {
   // 交接後同一台裝置可能再次成為記錄員：佇列與草稿各自只建立一次
   if (!draftSender) {
     draftSender = api.createDraftSender({ base: state.base, room: state.room, getToken: () => state.token });
-    lastDraft = 'null';
+    // 不設為 'null'：重新載入或從別的頁面回來時，伺服器上可能還留著前一個頁面的草稿。
+    // 第一次同步時行動卡沒開，就送出 null 清掉，主控頁不會一直顯示登記中（D-167 補註）
+    lastDraft = '';
   }
   if (queue) {
     queue.resume();
