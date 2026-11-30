@@ -1270,6 +1270,7 @@ async function enterRoom(code) {
     const cached = loadSnapshot(code);
     if (cached) {
       state.snap = cached;
+      state.snapCached = true; // 本機存下的快照：之後第一份伺服器的快照仍算「載入後的第一份」（D-171 補註）
       state.snapSig = contentSig(cached);
       state.lastOk = 0;
       state.offline = true;
@@ -1278,6 +1279,7 @@ async function enterRoom(code) {
     }
   } else {
     state.snap = res.data;
+    state.snapCached = false;
     state.snapSig = contentSig(res.data);
     syncClock(res.data);
     saveSnapshot(res.data);
@@ -1489,8 +1491,10 @@ function receive(data) {
     return;
   }
   if (data.same) return;
-  const before = state.snap;
-  // 載入後的第一份快照只用來顯示（D-171 補註）：before 為空時不判斷
+  // 載入後的第一份快照只用來顯示，不播音效、不跑動畫（D-171 補註）。
+  // 之前沒有快照，或之前顯示的是本機存下的快照（連不上時，D-141）時，都當作第一份
+  const before = state.snapCached ? null : state.snap;
+  state.snapCached = false;
   const wasMyTurn = before ? myTurnNow() : true;
   state.snap = data;
   state.snapSig = contentSig(data);
