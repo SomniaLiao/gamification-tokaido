@@ -1425,13 +1425,23 @@ function readDraft(code, team) {
   return v ? JSON.parse(v) : null;
 }
 
-/** 主控頁用：各組在 10 秒內有無草稿（不回傳草稿內容，D-52） */
+// 記錄員最後一次聯繫（讀取或送出草稿）在幾秒以內，才把開著的行動卡算作登記中（D-167）
+const EDITING_SECONDS = 10;
+
+/**
+ * 主控頁用：各組是否登記中（不回傳草稿內容，D-52）。
+ * 行動卡開著（草稿不是 null）就算登記中，不論草稿多久沒改（D-167）。
+ * 記錄員的手機關掉或切到背景時不再讀取，超過 EDITING_SECONDS 秒沒有聯繫就不算，
+ * 避免草稿留在快取裡，標示一直不消失。心跳不存在時與 idleMap 相同，視為剛聯繫
+ */
 function editingMap(code, teams) {
   const out = {};
   const now = Date.now();
   teams.forEach(function (tm) {
     const d = readDraft(code, tm.team);
-    if (d && now - Date.parse(d.time) <= 10000) out[tm.team] = true;
+    if (!d || d.body === null || d.body === undefined) return; // 行動卡已關閉（登記、取消）
+    const b = Number(cache().get('beat:' + code + ':' + tm.team));
+    if (!b || now - b <= EDITING_SECONDS * 1000) out[tm.team] = true;
   });
   return out;
 }
