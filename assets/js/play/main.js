@@ -11,7 +11,9 @@ import { buildState, currentTurn } from '../game/state.js';
 import { editInfo, repositionCheck, stopFull, supplementPlaces, targetsFor } from '../game/conditions.js';
 import { teamScore } from '../game/score.js';
 import { hintBar, routeMap, statsRow } from './map.js';
-import { createSoundButton } from '../sound.js';
+import { createSoundButton, play as playSound, vibrate } from '../sound.js';
+import { bump, coinFly, popIn, stampDown } from '../motion.js';
+import { STAMP_TEXT } from '../route-svg.js';
 import { showStartScreen } from '../start-screen.js';
 import { actionCard, draftFrom, draftFromPayload, draftPayload, newDraft } from './action-card.js';
 import { confirmBox, menuBar, recordsPanel, repositionPanel, supplementAsk, supplementPicker } from './corrections.js';
@@ -320,6 +322,7 @@ function renderView() {
     return;
   }
   main.replaceChildren(...playView());
+  animatePop();
   syncDraft();
 }
 
@@ -1051,6 +1054,22 @@ function scorePop(pop) {
   const box = document.createElement('div');
   box.className = 'score-pop';
   box.setAttribute('role', 'status');
+  // 宿場印章（抵達旅館，第 5.5 節）：裝飾，報讀軟體不讀
+  if (pop.inn && STAMP_TEXT[pop.inn]) {
+    const stamp = document.createElement('span');
+    stamp.className = 'score-pop-stamp';
+    stamp.setAttribute('aria-hidden', 'true');
+    stamp.textContent = STAMP_TEXT[pop.inn];
+    box.append(stamp);
+  }
+  // 小判（得分、拿到錢幣）：裝飾
+  if (pop.points > 0 || pop.coins > 0) {
+    const coin = document.createElement('span');
+    coin.className = 'score-pop-coin';
+    coin.setAttribute('aria-hidden', 'true');
+    coin.textContent = '🪙';
+    box.append(coin);
+  }
   // 加分時才顯示分數（農家、公家等只有錢幣）
   if (pop.points > 0) {
     const value = document.createElement('span');
@@ -1086,9 +1105,15 @@ function register(record) {
     // 得分動畫的錢幣：行動拿到的錢幣（農家、公家）。通行費與花費另外反映在頁首的錢幣
     coins: a.coins - b.coins + (record.gate === 'pay' ? after.settings.gateFee : 0),
     panoFirst: Boolean(effect && effect.pano && effect.pano.first),
+    inn: /^INN-[1-4]$/.test(record.at) ? record.at : null, // 抵達旅館：太鼓與印章
+    fresh: true, // 還沒播過動畫：畫面重畫時不重播
   };
-  if (state.pop.points <= 0 && state.pop.coins <= 0 && !state.pop.panoFirst) state.pop = null;
-  else setTimeout(() => { state.pop = null; render(); }, 5000);
+  if (state.pop.points <= 0 && state.pop.coins <= 0 && !state.pop.panoFirst && !state.pop.inn) state.pop = null;
+  else {
+    popSound(state.pop);
+    const pop = state.pop;
+    setTimeout(() => { if (state.pop === pop) { state.pop = null; render(); } }, 5000);
+  }
   state.selected = null;
   state.draft = null;
   state.reason = null;
@@ -1414,11 +1439,18 @@ function receive(data) {
   }
   if (data.same) return;
   const before = state.snap;
+  // 載入後的第一份快照只用來顯示（D-171 補註）：before 為空時不判斷
+  const wasMyTurn = before ? myTurnNow() : true;
   state.snap = data;
   state.snapSig = contentSig(data);
   syncClock(data);
   saveSnapshot(data);
   companionPop(before);
+  // 輪到本組：拍子木與震動，只在「別組 → 本組」改變的那一次（第 10.6.1 節第三點、第 5.6 節第五點）
+  if (!wasMyTurn && myTurnNow()) {
+    playSound('hyoshigi');
+    vibrate([80, 60, 80]);
+  }
   if (currentKey() !== viewKey) render();
   else renderNotices();
 }
@@ -1441,10 +1473,37 @@ function companionPop(before) {
     points: teamScore(b, state.team, state.data).total - teamScore(a, state.team, state.data).total,
     coins: b.teams.get(state.team).coins - a.teams.get(state.team).coins + toll,
     panoFirst: Boolean(effect && effect.pano && effect.pano.first),
+    inn: [...fresh].reverse().find((r) => /^INN-[1-4]$/.test(r.at))?.at ?? null,
+    fresh: true,
   };
-  if (pop.points <= 0 && pop.coins <= 0 && !pop.panoFirst) return;
+  if (pop.points <= 0 && pop.coins <= 0 && !pop.panoFirst && !pop.inn) return;
   state.pop = pop;
-  setTimeout(() => { state.pop = null; render(); }, 5000);
+  popSound(pop);
+  setTimeout(() => { if (state.pop === pop) { state.pop = null; render(); } }, 5000);
+}
+
+/** 得分動畫的音效：抵達旅館為太鼓，其他有得分或錢幣時為小判（第 5.6 節），一次只發一聲 */
+function popSound(pop) {
+  if (pop.inn) playSound('taiko');
+  else if (pop.points > 0 || pop.coins > 0) playSound('koban');
+}
+
+/** 剛出現的得分框播一次動畫（D-113：減少動態效果時 motion.js 不做） */
+function animatePop() {
+  if (!state.pop || !state.pop.fresh) return;
+  const box = main.querySelector('.score-pop');
+  if (!box) return;
+  state.pop.fresh = false;
+  popIn(box);
+  bump(box.querySelector('.score-pop-value'), 200);
+  coinFly(box.querySelector('.score-pop-coin'), 120);
+  stampDown(box.querySelector('.score-pop-stamp'), 60);
+}
+
+/** 現在是否輪到本組（拍子木與震動的判斷）。離線時不判斷輪到誰（D-139） */
+function myTurnNow() {
+  if (!playing() || state.offline) return false;
+  return currentTurn(gameState()) === state.team;
 }
 
 /**

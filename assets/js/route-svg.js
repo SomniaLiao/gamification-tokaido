@@ -20,7 +20,8 @@ const ICONS = {
 export const LOCATION_KINDS = Object.freeze(Object.keys(ICONS));
 
 // 宿場印章上的字（京、一、二、三、江）
-const STAMP_TEXT = { 'INN-0': '京', 'INN-1': '一', 'INN-2': '二', 'INN-3': '三', 'INN-4': '江' };
+// 旅館的印章字（路線上的旅館、得分動畫的宿場印章共用）
+export const STAMP_TEXT = { 'INN-0': '京', 'INN-1': '一', 'INN-2': '二', 'INN-3': '三', 'INN-4': '江' };
 
 // 裝飾用的圖示，螢幕報讀器略過（名稱由按鈕的 aria-label 提供）
 export function createIcon(kind) {

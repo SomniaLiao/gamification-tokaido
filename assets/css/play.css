@@ -138,6 +138,16 @@ html[data-lang-mode="both"] .choice input:checked + span .t-ja { color: inherit;
 /* ---------- 得分（第 10.6.4 節） ---------- */
 .score-pop { display: flex; gap: 0.75rem; align-items: center; margin: 0.9rem 0.75rem 0; padding: 0.75rem 1rem; border-radius: 12px; background: var(--c-gofun); border: 1px solid var(--c-chitose); }
 .score-pop-value { color: var(--c-chitose); font-size: 2rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.score-pop-value { display: inline-block; } /* 跳動（transform）需要區塊 */
+/* 宿場印章與小判（第 5.5 節）：裝飾，位置不受動畫影響 */
+.score-pop-stamp {
+  display: inline-grid; place-items: center; flex: none;
+  width: 2.6rem; height: 2.6rem;
+  border: 3px solid var(--c-shu); border-radius: 50%;
+  color: var(--c-shu); font-size: 1.375rem; font-weight: 700; line-height: 1;
+  transform: rotate(-8deg);
+}
+.score-pop-coin { display: inline-block; flex: none; font-size: 1.75rem; line-height: 1; }
 .score-pop-check { margin-left: auto; font-size: 0.875rem; }
 
 /* 概念標籤：右側滑入一行（D-48） */
