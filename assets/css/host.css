@@ -368,6 +368,11 @@ html[data-lang-mode="both"] .host-banners .banner .t-ja { font-size: 0.85em; }
 .banner-title { font-weight: 700; color: var(--c-tetsukon); }
 html[data-lang-mode="both"] .banner-title .t { display: inline; margin-right: 0.6em; }
 html[data-lang-mode="both"] .banner-title .t-ja { color: inherit; }
+/* 另有橫幅被隱藏（H-404，D-162）：小字接在最後一則橫幅的底部，不是按鈕 */
+.banner-hidden { margin: 0.2rem 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--c-kurotsurubami); }
+html[data-lang-mode="both"] .banner-hidden .t { display: inline; }
+html[data-lang-mode="both"] .banner-hidden .t-ja { margin: 0; font-size: 1em; color: inherit; }
+html[data-lang-mode="both"] .banner-hidden .t-ja:not(.t-same)::before { content: "／"; content: "／" / ""; }
 /* 房間設定與概念次數：一項一行，雙語排在同一行 */
 .banner-lines,
 .banner-concepts { margin: 0.15rem 0 0; padding: 0; list-style: none; }

@@ -273,26 +273,44 @@ function renderBars() {
   fitBanners();
 }
 
-// 同時顯示的橫幅最多 2 則（D-162 草案）
+// 同時顯示的橫幅最多 2 則（D-162）
 const MAX_BANNERS = 2;
-// 即時動態至少保留的行數（以 rem 計，顯示比例改變時跟著縮放）
+// 即時動態至少保留標題以外的 2 行（以 rem 計，顯示比例改變時跟著縮放）
 const FEED_RESERVE_REM = 4;
 
 /**
  * 右欄的高度固定（D-159），橫幅太多會把即時動態擠掉，甚至被裁掉。
- * bannersView 已依優先序排列，這裡從最後一則（優先序最低）開始拿掉，
- * 直到不超過上限、而且即時動態還留得下標題與 2 行。最上面的一則一定顯示
+ * bannersView 已依優先序排列，這裡從最後一則（優先序最低）開始隱藏，
+ * 直到不超過上限、而且即時動態還留得下標題與 2 行。最上面的一則一定顯示（D-162）。
+ * 有橫幅被隱藏時，在最後一則顯示中的橫幅底部加上 H-404 的小字。
+ * 小字算在該則的高度內，所以量高度時連小字一起量，保留給即時動態的空間不變
  */
 function fitBanners() {
   const box = bannersBox;
-  while (box.children.length > MAX_BANNERS) box.lastElementChild.remove();
+  const all = [...box.children];
+  if (!all.length) return;
   const inner = box.parentElement;
-  if (!inner || !inner.clientHeight) return; // 還沒放進頁面時量不到
-  const title = inner.querySelector('.host-section-title');
+  const title = inner?.querySelector('.host-section-title');
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const gap = parseFloat(getComputedStyle(box).marginBottom) || 0;
-  const room = inner.clientHeight - (title?.offsetHeight ?? 0) - FEED_RESERVE_REM * rem - gap;
-  while (box.children.length > 1 && box.offsetHeight > room) box.lastElementChild.remove();
+  // 還沒放進頁面時量不到高度（clientHeight 為 0），只套用則數的上限
+  const room = inner?.clientHeight
+    ? inner.clientHeight - (title?.offsetHeight ?? 0) - FEED_RESERVE_REM * rem - gap
+    : Infinity;
+  // 從能顯示的最多則數往下試，第一個放得下的就是答案。只剩 1 則時不再減少
+  for (let shown = Math.min(all.length, MAX_BANNERS); shown >= 1; shown -= 1) {
+    box.replaceChildren(...all.slice(0, shown));
+    const hidden = all.length - shown;
+    if (hidden > 0) {
+      const note = document.createElement('p');
+      note.className = 'banner-hidden';
+      appendBilingual(note, state.strings['H-404'], 'span', { n: hidden });
+      all[shown - 1].querySelector('.banner-body').append(note);
+    }
+    if (shown === 1 || box.offsetHeight <= room) return;
+    // 放不下：拿掉剛加上的小字，少顯示一則再試
+    all[shown - 1].querySelector('.banner-hidden')?.remove();
+  }
 }
 
 /** 回應中的登記中與閒置秒數。完整的快照從 teams 取閒置秒數，版本相同的回應從 idle 取 */

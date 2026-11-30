@@ -167,7 +167,7 @@ function promptCounts(room, defaults) {
 
 /**
  * 遊戲中的橫幅。firstMoveDone：已有第一筆移動（之後不顯示房間設定，D-154）
- * 由上往下依優先序排列（D-162 草案）：連線異常（第 5 段加入）、預定結束、尚未對帳、関所、概念、房間設定。
+ * 由上往下依優先序排列（D-162）：連線異常（第 5 段加入）、預定結束、尚未對帳、関所、概念、房間設定。
  * 前三則影響現在要做的事，関所影響下一次移動，概念可以等到全部到齊再討論。超過上限時由 main.js 從最後一則拿掉
  */
 export function bannersView(strings, { game, room, now, conceptData, variantNames, promptDefaults, firstMoveDone }) {
