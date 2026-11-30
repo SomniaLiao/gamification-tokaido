@@ -24,6 +24,12 @@ html[data-lang-mode="both"] .host-head .t-ja { color: var(--c-kinari); }
 .host-room b { font-family: var(--font-code); font-size: 1.75rem; letter-spacing: 0.12em; }
 .host-status { padding: 0.05rem 0.7rem; border: 1px solid var(--c-kinari); border-radius: 999px; font-size: 1rem; }
 .host-clock { margin-left: auto; font-size: 1.125rem; white-space: nowrap; }
+.host-name .t { display: inline; }
+html[data-lang-mode="both"] .host-name .t-ja { margin-left: 0.6em; font-size: 0.875rem; font-weight: 400; }
+.host-room { font-size: 1.125rem; }
+/* 右側的工具：〔語〕〔⚙〕，靠右對齊 */
+.host-tools { display: flex; gap: 0.5rem; margin-left: auto; }
+.host-head .lang-pop-menu { color: var(--c-binroji); }
 .host-head .tool-btn {
   display: inline-grid;
   place-items: center;
@@ -41,7 +47,7 @@ html[data-lang-mode="both"] .host-head .t-ja { color: var(--c-kinari); }
 /* ---------- 寬度不足的提示（H-109，D-104） ---------- */
 /* 版面在 960px 以上都能正常顯示（1280px 的螢幕在 130% 顯示比例下約為 985px）。
    低於 960px 時才顯示，只用 CSS 判斷，不阻擋操作 */
-.host-narrow { display: none; margin: 0.75rem 1.5rem 0; font-size: 1rem; }
+.host-narrow { display: none; font-size: 1rem; }
 @media (max-width: 959.98px) {
   .host-narrow { display: flex; }
 }
@@ -102,6 +108,127 @@ html[data-lang-mode="both"] .bar-meta .t-ja { color: inherit; }
 .feed .feed-small { color: var(--c-kurotsurubami); font-size: 0.9375rem; }
 .feed .feed-concept { margin-left: 0.4em; color: var(--c-tetsukon); font-weight: 700; }
 
-/* 準備中：大的 QR Code（第 11.2 節）。Canvas 邊長至少 360px */
-.qr-panel { display: flex; gap: 2.5rem; align-items: center; padding: 2rem 1.5rem; }
-.qr-panel canvas { width: 360px; height: 360px; background: #FFFFFF; }
+
+/* ---------- 頁首下方的說明（P3-1） ---------- */
+.host-notes { display: grid; gap: 0.5rem; padding: 0.75rem 1.5rem 0; }
+.host-notes .banner { font-size: 1rem; }
+/* H-108：常駐的一行小字。重要但不該搶走投影畫面的注意力 */
+.host-role { color: var(--c-kurotsurubami); font-size: 0.9375rem; line-height: 1.45; }
+html[data-lang-mode="both"] .host-role .t { display: inline; }
+html[data-lang-mode="both"] .host-role .t-ja { margin-left: 0.75em; color: inherit; }
+.host-loading { padding: 2rem 1.5rem; color: var(--c-kurotsurubami); }
+
+/* ---------- 輸入房間碼（P-101 至 P-103、E-201、E-202，D-146） ---------- */
+.host-join { width: min(32rem, 100% - 3rem); margin: 3rem auto; padding: 1.75rem 2rem 2rem; border: 1px solid var(--c-rikyu); border-radius: 10px; background: var(--c-hakuji); }
+.host-join .join-title { margin: 0 0 1rem; color: var(--c-tetsukon); font-size: 1.75rem; line-height: 1.35; }
+html[data-lang-mode="both"] .host-join .join-title .t-ja { font-size: 1.125rem; }
+.host-join .room-form { display: grid; gap: 0.6rem; }
+.host-join .room-label { font-size: 1.125rem; font-weight: 700; }
+html[data-lang-mode="both"] .host-join .room-label .t-ja { font-size: 0.9375rem; font-weight: 400; }
+.host-join .room-input {
+  width: 100%;
+  min-height: 72px;
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--c-rikyu);
+  border-radius: 8px;
+  background: var(--c-gofun);
+  color: var(--c-tetsukon);
+  font-family: var(--font-code);
+  font-size: 2.5rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+.host-join .room-input:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; border-color: var(--c-tetsukon); }
+.host-join .room-input[aria-invalid="true"] { border-color: var(--c-kokihi); }
+.host-join .btn { justify-self: start; min-height: 52px; padding-inline: 1.5rem; font-size: 1.125rem; }
+
+.form-error { padding-left: 0.6rem; border-left: 4px solid var(--c-kokihi); color: var(--c-kokihi); font-size: 1rem; line-height: 1.5; }
+.form-error[hidden] { display: none; }
+html[data-lang-mode="both"] .form-error .t-ja { color: inherit; }
+
+/* ---------- 準備中：大的 QR Code 與房間碼（第 11.2 節） ---------- */
+/* QR Code 是這個畫面的主角：白紙上的黑白格，放在左側。右側是學生要對照的房間碼與加入的組 */
+.ready {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2rem 3rem;
+  align-items: center;
+  padding: 1.5rem 1.5rem 2rem;
+}
+.ready-qr { margin: 0; padding: 0.75rem; border: 1px solid var(--c-rikyu); border-radius: 6px; background: #FFFFFF; }
+.ready-qr[hidden] { display: none; }
+/* 邊長至少 360px。投影的高度有限，以畫面高度決定大小，最大 600px。
+   Canvas 的實際像素由 qrcode-wrap.js 依顯示大小與像素密度設定 */
+.ready-qr-canvas {
+  display: block;
+  width: clamp(360px, min(62vh, 44vw), 600px);
+  height: auto;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+.ready-side { display: grid; gap: 1rem; align-content: center; min-width: 0; }
+/* 房間碼：投影最遠的座位也讀得到 */
+.ready-room {
+  color: var(--c-tetsukon);
+  font-family: var(--font-code);
+  font-size: clamp(4rem, 9vw, 7.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.16em;
+}
+.ready-lead { max-width: 30em; font-size: 1.5rem; line-height: 1.5; }
+html[data-lang-mode="both"] .ready-lead .t-ja { font-size: 1.125rem; }
+.ready-joined-title { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid var(--c-neri); color: var(--c-kurotsurubami); font-size: 1rem; font-weight: 400; }
+html[data-lang-mode="both"] .ready-joined-title .t { display: inline; margin-right: 0.75em; }
+html[data-lang-mode="both"] .ready-joined-title .t-ja { color: inherit; }
+.ready-joined { display: flex; flex-wrap: wrap; gap: 0.75rem 1.75rem; min-height: 3rem; margin: 0; padding: 0; list-style: none; }
+.ready-joined .team-label { display: inline-flex; gap: 0.6rem; align-items: center; font-size: 1.375rem; font-weight: 700; }
+.ready-joined .team-seal { font-size: 1.25rem; }
+html[data-lang-mode="both"] .ready-joined .team-label-name .t-ja { font-size: 0.9375rem; font-weight: 400; }
+
+/* 寬度不足時（H-109 顯示的範圍）上下排列 */
+@media (max-width: 959.98px) {
+  .ready { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+}
+
+/* ---------- 〔⚙〕設定（第 11.1 節第二點） ---------- */
+.host-settings {
+  width: min(40rem, 100% - 2rem);
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  border: 1px solid var(--c-rikyu);
+  border-radius: 10px;
+  background: var(--c-gofun);
+  color: var(--c-binroji);
+  font-size: 1.0625rem;
+}
+.host-settings::backdrop { background: rgb(23 24 75 / 0.45); }
+.host-settings-inner { display: grid; gap: 1.25rem; padding: 1.5rem 1.75rem; }
+.host-settings-title { margin: 0; color: var(--c-tetsukon); font-size: 1.375rem; }
+html[data-lang-mode="both"] .host-settings-title .t-ja { font-size: 1rem; }
+.api-form { display: grid; gap: 0.5rem; }
+.api-label { font-weight: 700; }
+html[data-lang-mode="both"] .api-label .t-ja { font-weight: 400; }
+.api-input { width: 100%; min-height: 48px; padding: 0.4rem 0.75rem; border: 2px solid var(--c-rikyu); border-radius: 8px; background: #FFFFFF; font-family: var(--font-code); font-size: 0.9375rem; }
+.api-input:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; border-color: var(--c-tetsukon); }
+.api-input[aria-invalid="true"] { border-color: var(--c-kokihi); }
+.api-help { color: var(--c-kurotsurubami); font-size: 0.9375rem; line-height: 1.6; }
+.api-help code { padding: 0 0.25em; border-radius: 3px; background: var(--c-neri); font-size: 0.875em; overflow-wrap: anywhere; }
+html[data-lang-mode="both"] .api-help .t-ja { color: inherit; }
+/* H-106：套用中。千歳緑的左側線表示已生效 */
+.api-applied { padding-left: 0.6rem; border-left: 4px solid var(--c-chitose); font-size: 1rem; line-height: 1.5; }
+.api-applied[hidden] { display: none; }
+.api-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.25rem; }
+.api-actions [hidden] { display: none; }
+.host-lang .lang-switch { margin: 0; padding: 0; border: 0; }
+.host-lang legend { padding: 0; font-weight: 700; }
+html[data-lang-mode="both"] .host-lang legend .t { display: inline; margin-right: 0.75em; }
+html[data-lang-mode="both"] .host-lang legend .t-ja { font-weight: 400; }
+.host-lang .seg { display: inline-flex; margin-top: 0.5rem; border: 1px solid var(--c-rikyu); border-radius: 6px; overflow: hidden; background: var(--c-gofun); }
+.host-lang .seg-option { position: relative; }
+.host-lang .seg-option + .seg-option { border-left: 1px solid var(--c-rikyu); }
+.host-lang .seg-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.host-lang .seg-option > span { display: grid; place-items: center; min-height: 44px; padding: 0 1rem; }
+.host-lang .seg-option input:checked + span { background: var(--c-tetsukon); color: var(--c-kinari); font-weight: 700; }
+.host-lang .seg-option input:focus-visible + span { outline: 2px solid var(--c-ai); outline-offset: -4px; }
+.host-settings-close { justify-self: end; }

@@ -451,10 +451,12 @@ export function createApi(deps = {}) {
     request(base, token ? { a: 'reflect', room, team, token, text } : { a: 'reflect', room, team, device: deviceId(), text });
   /** 讀取一次（不輪詢） */
   const readState = (base, room, team) => request(base, { a: 'state', room, team }, 'GET');
+  /** 主控頁讀取一次（不輪詢）：確認房間碼存在（第 11.1 節） */
+  const readHost = (base, room) => request(base, { a: 'host', room }, 'GET');
 
   return {
     resolveApiUrl, randomId, deviceId, getToken, saveToken, clearToken,
     request, createPoller, createQueue, createDraftSender,
-    join, claim, takeover, orphan, orphanDone, reflect, readState,
+    join, claim, takeover, orphan, orphanDone, reflect, readState, readHost,
   };
 }

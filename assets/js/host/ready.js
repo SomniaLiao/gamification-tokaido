@@ -1,0 +1,77 @@
+// 主控頁：準備中的畫面（規格書第 11.2 節）。
+// 大的 QR Code（Canvas 逐格繪製，邊長至少 360px，四周留白至少 4 格）、房間碼大字、已加入的組。
+// 文字一律以 textContent 寫入
+
+import { appendBilingual, attributeText, LANG_EVENT } from '../i18n.js';
+import { drawQrCode } from '../../vendor/qrcode-wrap.js';
+import { teamLabel } from '../play/join.js';
+
+function el(tag, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  return node;
+}
+
+/**
+ * 學生掃描後開啟的網址：play.html 的完整網址加 ?room=房間碼。
+ * 使用其他教師的網址時另加 &api= 與編碼後的網址（D-36、D-44）
+ */
+export function joinUrl(room, customApi) {
+  const url = new URL('play.html', location.origin + location.pathname);
+  let text = `${url.href}?room=${encodeURIComponent(room)}`;
+  if (customApi) text += `&api=${encodeURIComponent(customApi)}`;
+  return text;
+}
+
+/**
+ * 準備中的畫面。回傳 { panel, redraw }：redraw 在視窗大小或顯示比例改變時重畫 QR Code
+ * teams 為快照的 teams（依加入的先後排列）
+ */
+export function readyView(strings, { room, url, teams }) {
+  const panel = el('section', 'ready');
+  panel.setAttribute('aria-labelledby', 'ready-room');
+
+  // ---------- QR Code ----------
+  const figure = el('figure', 'ready-qr');
+  const canvas = el('canvas', 'ready-qr-canvas');
+  // Canvas 的內容是圖，以 role="img" 與替代文字（H-202）讓報讀軟體知道這是什麼
+  canvas.setAttribute('role', 'img');
+  const updateAlt = () => canvas.setAttribute('aria-label', attributeText(strings['H-202']));
+  updateAlt();
+  figure.append(canvas);
+
+  // ---------- 房間碼與說明 ----------
+  const side = el('div', 'ready-side');
+  const code = el('p', 'ready-room');
+  code.id = 'ready-room';
+  code.textContent = room;
+  const lead = el('p', 'ready-lead');
+  appendBilingual(lead, strings['H-201']);
+
+  // ---------- 已加入的組（P-117，計分頁的等待畫面也使用） ----------
+  const joinedTitle = el('h2', 'ready-joined-title');
+  appendBilingual(joinedTitle, strings['P-117']);
+  const list = el('ul', 'ready-joined');
+  for (const t of [...teams].sort((a, b) => a.joined - b.joined)) {
+    const li = el('li');
+    li.append(teamLabel(strings, t.team));
+    list.append(li);
+  }
+  side.append(code, lead, joinedTitle, list);
+  panel.append(figure, side);
+
+  function redraw() {
+    // 畫不出來（套件未載入、網址太長）時不顯示 QR Code，只留房間碼，學生仍可手動輸入
+    const info = drawQrCode(canvas, url);
+    figure.hidden = info === null;
+  }
+
+  // 語言改變時更新替代文字。畫面換掉之後（panel 不在頁面上）就移除監聽
+  const onLang = () => {
+    if (!panel.isConnected) document.removeEventListener(LANG_EVENT, onLang);
+    else updateAlt();
+  };
+  document.addEventListener(LANG_EVENT, onLang);
+
+  return { panel, redraw };
+}

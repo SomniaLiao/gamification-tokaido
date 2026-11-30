@@ -1,0 +1,302 @@
+// 主控頁 host.html 的進入點（規格書第 4.4、11 節）。
+// P3-1：輸入房間碼、〔⚙〕設定、準備中畫面（QR Code 與已加入的組）、頁首的房間狀態。
+// 遊戲中、反思中、已關閉的畫面在 P3-2 之後加入。
+// 主控頁只負責顯示，不送出任何改變房間狀態的請求（D-39）
+
+import { createApi } from '../api.js';
+import { appendBilingual, createLangButton, initLangMode, setPageTitle } from '../i18n.js';
+import { isValidId, safeAppsScriptUrl } from '../paths.js';
+import { readText, writeText, remove } from '../storage.js';
+import { notice, roomForm } from '../play/join.js';
+import { createSettings, savedHostApi } from './settings.js';
+import { joinUrl, readyView } from './ready.js';
+
+// 介面文字本身讀不到時也要能顯示，所以這一句另外寫在程式裡（與 UI-14 相同，規格書第 4.1 節第四點）
+const LOAD_ERROR = {
+  zh: '內容載入失敗，請重新整理頁面。',
+  ja: '内容を読み込めませんでした。ページを再読み込みしてください。',
+};
+
+// App 內建瀏覽器的判斷（UI-30、UI-33，規格書第 4.1 節第五點、D-35）
+const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger|KAKAOTALK/i;
+
+// 房間狀態的文字（H-203 至 H-206）
+const STATUS_IDS = Object.freeze({ ready: 'H-203', playing: 'H-204', reflecting: 'H-205', closed: 'H-206' });
+
+const ROOM_KEY = 'tkd.host.room';
+
+const api = createApi();
+const head = document.getElementById('host-head');
+const notes = document.getElementById('host-notes');
+const main = document.getElementById('main');
+
+const state = {
+  strings: null,
+  configUrl: null,   // config.json 的 Apps Script 網址
+  customApi: null,   // 〔⚙〕貼上的其他教師網址（tkd.host.api）
+  room: null,
+  snap: null,        // 最新的快照（host 動作）
+  roomError: null,   // E-201、E-202
+  roomInput: '',     // 顯示錯誤後保留輸入的內容，不必重打
+};
+let poller = null;
+let langButton = null;
+let settings = null;
+let viewKey = '';    // 畫面用到的資料沒有改變時不重畫（QR Code 不閃爍、焦點不跑掉）
+let redrawQr = null; // 準備中畫面的 QR Code 重畫函式
+
+/** 目前使用的 Apps Script 網址：其他教師的網址優先，否則用 config.json 的網址 */
+const baseUrl = () => state.customApi ?? state.configUrl;
+
+// ---------- 讀取 ----------
+
+async function loadJson(path) {
+  const response = await fetch(path, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`${path} 回應 ${response.status}`);
+  return response.json();
+}
+
+function showLoadError() {
+  const box = document.createElement('div');
+  box.className = 'load-error';
+  box.setAttribute('role', 'alert');
+  main.replaceChildren(appendBilingual(box, LOAD_ERROR, 'p'));
+}
+
+// ---------- 頁首 ----------
+
+function renderHead() {
+  const s = state.strings;
+  const items = [];
+
+  const name = document.createElement('span');
+  name.className = 'host-name';
+  appendBilingual(name, s['UI-01']);
+  items.push(name);
+
+  if (state.room) {
+    const room = document.createElement('span');
+    room.className = 'host-room tl';
+    appendBilingual(room, s['P-203'], 'span', { room: state.room });
+    items.push(room);
+  }
+  const status = state.snap?.room?.status;
+  if (STATUS_IDS[status]) {
+    const chip = document.createElement('span');
+    chip.className = 'host-status tl';
+    chip.dataset.status = status;
+    appendBilingual(chip, s[STATUS_IDS[status]]);
+    items.push(chip);
+  }
+
+  const tools = document.createElement('div');
+  tools.className = 'host-tools';
+  tools.append(langButton, settings.button);
+  items.push(tools);
+  head.replaceChildren(...items);
+}
+
+// ---------- 頁首下方的說明 ----------
+
+function renderNotes() {
+  const s = state.strings;
+  const list = [];
+  if (IN_APP.test(navigator.userAgent)) list.push(notice(s, ['UI-30', 'UI-33'], 'warn'));
+  // 寬度不足（H-109）：只用 CSS 判斷，低於 960px 時才顯示（D-104）
+  const narrow = notice(s, ['H-109'], 'info');
+  narrow.classList.add('host-narrow');
+  list.push(narrow);
+  // 沒有可用的伺服器網址：計分與主控畫面都無法使用（UI-31）
+  if (!baseUrl()) list.push(notice(s, ['UI-31'], 'warn'));
+  // 主控頁只負責顯示（H-108，D-39）：常駐在頁首下方
+  const role = document.createElement('p');
+  role.className = 'host-role';
+  appendBilingual(role, s['H-108']);
+  list.push(role);
+  notes.replaceChildren(...list);
+}
+
+// ---------- 畫面 ----------
+
+/** 畫面用到的資料：房間、狀態、伺服器網址、已加入的組 */
+function currentKey() {
+  const snap = state.snap;
+  const teams = snap?.teams ? snap.teams.map((t) => `${t.team}:${t.joined}`).join(',') : '';
+  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams].join('|');
+}
+
+function render() {
+  viewKey = currentKey();
+  renderHead();
+  renderBody();
+}
+
+function renderBody() {
+  const s = state.strings;
+  redrawQr = null;
+  if (!state.room) {
+    const form = roomForm(s, { value: state.roomInput, error: state.roomError, onSubmit: enterRoom });
+    form.panel.classList.add('host-join');
+    main.replaceChildren(form.panel);
+    form.focus();
+    return;
+  }
+  if (!state.snap) {
+    // 第一次讀取還沒回來（或連不上，輪詢會自動再試）
+    const p = document.createElement('p');
+    p.className = 'host-loading';
+    p.setAttribute('role', 'status');
+    appendBilingual(p, s['UI-10']);
+    main.replaceChildren(p);
+    return;
+  }
+  if (state.snap.room.status === 'ready') {
+    const view = readyView(s, {
+      room: state.room,
+      url: joinUrl(state.room, state.customApi),
+      teams: state.snap.teams ?? [],
+    });
+    main.replaceChildren(view.panel);
+    // 加到頁面之後才量得到顯示大小，所以在這裡才畫
+    redrawQr = view.redraw;
+    redrawQr();
+    return;
+  }
+  // 遊戲中、反思中、已關閉的畫面在 P3-2 之後加入。P3-1 只在頁首顯示狀態
+  main.replaceChildren();
+}
+
+// ---------- 流程 ----------
+
+/** 輸入房間碼（第 11.1 節第一點）。格式不符時 E-202，找不到時 E-201（D-146） */
+async function enterRoom(code) {
+  state.roomInput = code;
+  if (!isValidId('room', code)) {
+    state.roomError = 'E-202';
+    render();
+    return;
+  }
+  if (!baseUrl()) return; // 沒有伺服器時無法確認房間（頁首下方已顯示 UI-31）
+  state.roomError = null;
+  state.room = code;
+  state.snap = null;
+  render();
+  const res = await api.readHost(baseUrl(), code);
+  if (state.room !== code) return; // 等待回應時已換了房間或伺服器
+  if (!res.ok && (res.code === 'room_not_found' || res.code === 'bad_request')) {
+    leaveRoom('E-201');
+    return;
+  }
+  if (res.ok) state.snap = res.data;
+  // 連線錯誤時先進入房間，輪詢會自動再試
+  writeText('session', ROOM_KEY, code);
+  // 網址只留房間碼，重新整理後不必再輸入
+  history.replaceState(null, '', `?room=${code}`);
+  startPolling();
+  render();
+}
+
+/** 回到輸入房間碼的畫面。error 為 E-201 等 */
+function leaveRoom(error) {
+  poller?.stop();
+  poller = null;
+  remove('session', ROOM_KEY);
+  state.room = null;
+  state.snap = null;
+  state.roomError = error;
+  history.replaceState(null, '', location.pathname);
+  render();
+}
+
+/** 〔⚙〕套用或清除其他教師的網址之後：換伺服器重新讀取，QR Code 改帶（或不帶）api 參數 */
+function changeApi(url) {
+  state.customApi = url;
+  renderNotes();
+  if (state.room) {
+    // 新的伺服器上不一定有這個房間，重新確認
+    const code = state.room;
+    poller?.stop();
+    poller = null;
+    state.room = null;
+    enterRoom(code);
+  } else {
+    render();
+  }
+}
+
+// ---------- 輪詢（每 2 秒 GET host，第 9.7 節） ----------
+
+function startPolling() {
+  poller?.stop();
+  poller = api.createPoller({
+    base: baseUrl(),
+    room: state.room,
+    role: 'host',
+    onData: receive,
+    onError: pollError,
+  });
+  poller.start();
+}
+
+function receive(data) {
+  // 版本相同時只有登記中的標示與閒置秒數，P3-1 的畫面用不到
+  if (data.same) return;
+  state.snap = data;
+  if (currentKey() !== viewKey) render();
+}
+
+function pollError(res) {
+  // 房間被刪除：回到輸入房間碼的畫面。連線錯誤時輪詢會自動再試（離線模式在之後的步驟加入）
+  if (res.code === 'room_not_found') leaveRoom('E-201');
+}
+
+// ---------- 開始 ----------
+
+async function start() {
+  initLangMode();
+  try {
+    state.strings = (await loadJson('content/ui.json')).strings;
+  } catch {
+    showLoadError();
+    return;
+  }
+  setPageTitle(state.strings['UI-04']);
+  langButton = createLangButton(state.strings['UI-08']);
+  try {
+    state.configUrl = safeAppsScriptUrl((await loadJson('content/config.json')).apiUrl);
+  } catch {
+    state.configUrl = null;
+  }
+  state.customApi = savedHostApi();
+  // 和 config.json 相同的網址等於預設值
+  if (state.customApi === state.configUrl) state.customApi = null;
+  settings = createSettings(state.strings, { configUrl: state.configUrl, onChange: changeApi });
+  document.body.append(settings.dialog);
+  renderNotes();
+
+  // 視窗大小或瀏覽器的顯示比例改變時，依新的大小重畫 QR Code（每格維持整數像素）
+  let pending = false;
+  window.addEventListener('resize', () => {
+    if (pending || !redrawQr) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      redrawQr?.();
+    });
+  });
+
+  // 網址的 ?room= 優先，其次是這個分頁保存的房間碼
+  const param = new URLSearchParams(location.search).get('room');
+  const code = (param ?? readText('session', ROOM_KEY) ?? '').trim().toUpperCase();
+  if (code && baseUrl()) {
+    if (isValidId('room', code)) {
+      await enterRoom(code);
+      return;
+    }
+    state.roomInput = code;
+    state.roomError = 'E-202';
+  }
+  render();
+}
+
+start();
