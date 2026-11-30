@@ -1,6 +1,7 @@
 // 主控頁 host.html 的進入點（規格書第 4.4、11 節）。
 // P3-1：輸入房間碼、〔⚙〕設定、準備中畫面（QR Code 與已加入的組）、頁首的房間狀態。
 // P3-2：遊戲中的路線、各組欄位、即時動態、橫幅。P3-5：反思中、已關閉的結算（動畫與分數明細表）。
+// P3-6：反思牆（分數明細表與反思牆以分頁鈕切換，D-186）。
 // 主控頁只負責顯示，不送出任何改變房間狀態的請求（D-39）
 
 import { createApi } from '../api.js';
@@ -19,6 +20,7 @@ import { createSoundButton } from '../sound.js';
 import { showStartScreen } from '../start-screen.js';
 import { applyVisuals, blinkTurn, capturePieces, diffEvents, playSounds } from './effects.js';
 import { settleAnimation, settleTable } from './settle.js';
+import { reveal, settleTabs, showNewVersion, wallView } from './wall.js';
 import { awardNamesFrom, isEarly } from '../play/settle.js';
 import { settle } from '../game/score.js';
 import { reducedMotion } from '../motion.js';
@@ -77,6 +79,7 @@ let barsHold = 0;     // 分數跳動中：這個時刻之前不重畫各組欄�
 let lastScorer = null; // 最後得分的組：分數以朱色顯示，保持到下一組得分（D-174）
 let settleNext = false;  // 下一次畫結算時播動畫：只在看到遊戲中變成反思中的那一次（D-183）
 let settleAnimating = false; // 結算動畫播放中：輪詢重畫時不換掉動畫
+let settleTab = 'table'; // 反思中、已關閉：顯示分數明細表（table）或反思牆（wall），動畫結束後為明細表（D-186）
 let feedClip = null;  // 遊戲中：即時動態的捲動區（D-168）
 let feedTop = 0;      // 即時動態的捲動位置（0 為最上面）
 let feedAnchor = null; // 已往下捲時，正在看的那一行 { key, offset }：重畫後讓它留在原處（D-168）
@@ -161,7 +164,9 @@ function renderNotes() {
 function currentKey() {
   const snap = state.snap;
   const teams = snap?.teams ? snap.teams.map((t) => `${t.team}:${t.joined}`).join(',') : '';
-  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams, recordsSig(snap), state.offline].join('|');
+  // 反思牆：各則的編號與最後修改時間（隱藏的不在快照中），以及反思模式
+  const walls = (snap?.reflections ?? []).map((r) => `${r.id}:${r.last}`).join(',') + `|${snap?.room?.reflectMode ?? ''}`;
+  return [state.room ?? '', state.roomError ?? '', snap?.room?.status ?? '', baseUrl() ?? '', teams, recordsSig(snap), state.offline, walls].join('|');
 }
 
 /**
@@ -269,7 +274,20 @@ function renderSettle() {
     return;
   }
   settleNext = false;
-  main.replaceChildren(settleTable(s, result, { game: g, data: state.data }));
+  // 分數明細表與反思牆以分頁鈕切換（D-186）。已關閉的房間也顯示反思牆（D-191）
+  const tabs = settleTabs(s, { active: settleTab, onPick: (key) => { settleTab = key; render(); } });
+  if (settleTab === 'wall') {
+    main.replaceChildren(tabs, wallView(s, {
+      room: state.room,
+      mode: snap.room.reflectMode === 'individual' ? 'individual' : 'group',
+      teams: snap.room.order?.length ? snap.room.order : (snap.teams ?? []).map((t) => t.team),
+      reflections: snap.reflections ?? [],
+      onReveal: (list) => { reveal(state.room, list); render(); },
+      onNewVersion: (r) => { showNewVersion(state.room, r); render(); },
+    }));
+    return;
+  }
+  main.replaceChildren(tabs, settleTable(s, result, { game: g, data: state.data }));
 }
 
 /** 遊戲中：出發順序（第一筆移動之前）、路線、各組欄位與即時動態 */
@@ -562,6 +580,7 @@ function pollError(res) {
 /** 換房間或回到輸入房間碼時：離開離線模式，清除輸入過的總分 */
 function resetOffline() {
   settleNext = false;
+  settleTab = 'table';
   settleAnimating = false;
   feedTop = 0; // 換房間時即時動態從最上面開始
   lastScorer = null;

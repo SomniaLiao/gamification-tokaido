@@ -529,3 +529,48 @@ html[data-lang-mode="both"] .hs-table-box .hs-title > .t-ja { font-size: 1rem; }
 .hs-donation li, .hs-ranking li { padding: 0.25rem 1rem; font-size: 1.25rem; }
 .hs-ranking li.is-first { font-size: 1.5rem; }
 .hs-ranking .team-seal, .hs-donation .team-seal { font-size: 0.9em; }
+
+/* ---------- 分數明細表與反思牆的切換（D-186）、反思牆（第 11.6 節，P3-6） ---------- */
+.hs-tabs { display: flex; gap: 0.5rem; padding: 0.75rem 1.5rem 0; }
+.hs-tab[aria-pressed="true"] { border-color: var(--c-tetsukon); background: var(--c-tetsukon); color: var(--c-kinari); font-weight: 700; }
+.hs-tabs + .hs-table-box { padding-top: 0.5rem; }
+.wall { display: grid; gap: 1rem; padding: 0.75rem 1.5rem 1.5rem; }
+.wall-title { margin: 0; color: var(--c-tetsukon); font-size: 2rem; }
+html[data-lang-mode="both"] .wall-title .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .wall-title .t-ja { font-size: 1.25rem; color: inherit; }
+.wall-notes { padding: 0.5rem 0.9rem; border-left: 4px solid var(--c-rikyu); background: var(--c-hakuji); color: var(--c-kurotsurubami); font-size: 0.875rem; }
+.wall-notes p { margin: 0.15rem 0; }
+.wall-empty { color: var(--c-kurotsurubami); font-size: 1.25rem; }
+.wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem; align-items: start; }
+.wall-card { display: grid; gap: 0.75rem; padding: 0.9rem 1rem; border: 1px solid var(--c-rikyu); border-top: 6px solid var(--c-rikyu); border-radius: 12px; background: var(--c-gofun); }
+.wall-card[data-team="mizu"] { border-top-color: var(--team-mizu); }
+.wall-card[data-team="hai"] { border-top-color: var(--team-hai); }
+.wall-card[data-team="midori"] { border-top-color: var(--team-midori); }
+.wall-card[data-team="ki"] { border-top-color: var(--team-ki); }
+.wall-card[data-team="murasaki"] { border-top-color: var(--team-murasaki); }
+.wall-card-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.wall-team { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 1.25rem; font-weight: 700; }
+.wall-team .team-seal { font-size: 1.5rem; }
+.wall-count { font-family: var(--font-code); font-weight: 700; color: var(--c-tetsukon); }
+.wall-count.is-none { font-family: inherit; font-weight: 400; color: var(--c-kurotsurubami); }
+/* 圓章就是〔翻開〕的按鈕 */
+.wall-reveal { display: inline-flex; gap: 0.75rem; align-items: center; justify-self: center; padding: 0.6rem 1.25rem; border: 2px dashed var(--c-tetsukon); border-radius: 999px; background: var(--c-hakuji); color: var(--c-tetsukon); font: inherit; font-size: 1.125rem; font-weight: 700; cursor: pointer; }
+.wall-reveal .team-seal { font-size: 2rem; }
+.wall-reveal:hover { background: var(--c-neri); }
+.wall-reveal:focus-visible { outline: 3px solid var(--c-ai); outline-offset: 2px; }
+.wall-item { padding: 0.75rem 1rem; border-left: 6px solid var(--c-rikyu); border-radius: 8px; background: var(--c-hakuji); }
+.wall-item[data-team="mizu"] { border-left-color: var(--team-mizu); }
+.wall-item[data-team="hai"] { border-left-color: var(--team-hai); }
+.wall-item[data-team="midori"] { border-left-color: var(--team-midori); }
+.wall-item[data-team="ki"] { border-left-color: var(--team-ki); }
+.wall-item[data-team="murasaki"] { border-left-color: var(--team-murasaki); }
+/* 反思的內容：保留換行，投影時讀得清楚 */
+.wall-text { margin: 0; font-size: 1.25rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wall-new { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--c-rikyu); }
+.wall-new-label { color: var(--c-kokihi); font-weight: 700; }
+.wall-individual { display: grid; gap: 1rem; }
+.wall-counts { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.wall-counts li { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 1.25rem; }
+.wall-counts .team-seal { font-size: 1.5rem; }
+.wall-reveal-all { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+.wall-more { color: var(--c-kurotsurubami); font-size: 1.125rem; }
