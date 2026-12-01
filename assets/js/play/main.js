@@ -336,6 +336,7 @@ function renderView() {
     parts.push(roleNote(s, {
       role: state.role,
       persist: readText('local', `tkd.rec.${state.room}`) !== null,
+      closed: state.snap.room.status === 'closed',
       onPersist: setPersist,
       onChangeTeam: changeTeam,
     }));

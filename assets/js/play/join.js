@@ -101,11 +101,6 @@ export function roomForm(strings, { value = '', error = null, onSubmit }) {
  */
 export function teamPicker(strings, { teams, disabled = false, onlyJoined = false, onPick }) {
   const panel = el('section', 'join-panel');
-  panel.append(panelTitle(strings, 'P-104'));
-  const lead = el('p', 'join-lead');
-  appendBilingual(lead, strings['P-105']);
-  panel.append(lead);
-
   const list = el('ul', 'team-pick');
   for (const team of TEAM_CODES) {
     const info = teams.find((t) => t.team === team);
@@ -131,20 +126,31 @@ export function teamPicker(strings, { teams, disabled = false, onlyJoined = fals
     li.append(button);
     list.append(li);
   }
-  panel.append(list);
+  if (!list.children.length) {
+    // 只列已加入的組而一組都沒有：只說明沒有可以查看的內容，不顯示「選擇顏色」的標題與說明（P-124、D-195 補充）
+    const empty = el('p', 'join-lead');
+    appendBilingual(empty, strings['P-124']);
+    panel.append(empty);
+    return panel;
+  }
+  panel.append(panelTitle(strings, 'P-104'));
+  const lead = el('p', 'join-lead');
+  appendBilingual(lead, strings['P-105']);
+  panel.append(lead, list);
   return panel;
 }
 
 /**
- * 角色的說明（P-107、P-108）。記錄員另有「在這台裝置保留記錄員身分」（P-109、P-110）
+ * 角色的說明（P-107、P-108）。記錄員另有「在這台裝置保留記錄員身分」（P-109、P-110）。
+ * 已關閉時不能再提交反思，保留身分沒有作用，不顯示 P-109、P-110（closed，D-195 補充）
  */
-export function roleNote(strings, { role, persist, onPersist, onChangeTeam }) {
+export function roleNote(strings, { role, persist, closed = false, onPersist, onChangeTeam }) {
   const box = el('div', 'role-note');
   const p = el('p');
   appendBilingual(p, strings[role === 'recorder' ? 'P-107' : 'P-108']);
   box.append(p);
 
-  if (role === 'recorder') {
+  if (role === 'recorder' && !closed) {
     const row = el('div', 'check-row');
     const input = el('input');
     input.type = 'checkbox';
@@ -160,8 +166,8 @@ export function roleNote(strings, { role, persist, onPersist, onChangeTeam }) {
     help.id = 'persist-help';
     appendBilingual(help, strings['P-110']);
     box.append(row, help);
-  } else {
-    // 同行者可以改選組別（第 10.1 節第三點）
+  } else if (role !== 'recorder') {
+    // 同行者可以改選組別（第 10.1 節第三點）。已關閉時的記錄員兩者都不顯示
     const button = el('button', 'btn');
     button.type = 'button';
     button.append(buttonText(strings['P-123']));
