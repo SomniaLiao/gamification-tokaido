@@ -322,7 +322,12 @@ function renderView() {
     return;
   }
   if (!state.team) {
-    main.replaceChildren(teamPicker(s, { teams: state.snap.teams, disabled: state.joining, onPick: chooseTeam }));
+    main.replaceChildren(teamPicker(s, {
+      teams: state.snap.teams,
+      disabled: state.joining,
+      onlyJoined: ['reflecting', 'closed'].includes(state.snap.room?.status),
+      onPick: chooseTeam,
+    }));
     return;
   }
 

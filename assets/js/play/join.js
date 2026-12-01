@@ -99,7 +99,7 @@ export function roomForm(strings, { value = '', error = null, onSubmit }) {
  * 選組別（P-104 至 P-106）：五色圓章。已有記錄員的組另外說明「加入成為同行者」。
  * teams 為快照的 teams（recorderIdle 不是 null 表示已有記錄員）
  */
-export function teamPicker(strings, { teams, disabled = false, onPick }) {
+export function teamPicker(strings, { teams, disabled = false, onlyJoined = false, onPick }) {
   const panel = el('section', 'join-panel');
   panel.append(panelTitle(strings, 'P-104'));
   const lead = el('p', 'join-lead');
@@ -109,6 +109,8 @@ export function teamPicker(strings, { teams, disabled = false, onPick }) {
   const list = el('ul', 'team-pick');
   for (const team of TEAM_CODES) {
     const info = teams.find((t) => t.team === team);
+    // 反思中、已關閉時不能加入，沒參加的組選了也沒有資料，只列已加入的組（D-195）
+    if (onlyJoined && !info) continue;
     const taken = Boolean(info && info.recorderIdle !== null && info.recorderIdle !== undefined);
     const li = el('li');
     const button = el('button');
