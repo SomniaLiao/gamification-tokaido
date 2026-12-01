@@ -41,10 +41,11 @@ export function loadJourney(room, team) {
  */
 export function markClosedSeen(room, team, game, total) {
   const old = loadJourney(room, team);
-  if (old && old.closedSeenAt) return old;
+  // 記錄員在遊戲中存的 total 是遊戲中的分數，關閉後換成結算的合計（total 由呼叫端以結算算出）
+  if (old && old.closedSeenAt && old.total === total) return old;
   const base = old ?? journeyOf(team, game, total);
   if (!base) return null;
-  const j = { ...base, closedSeenAt: Date.now() };
+  const j = { ...base, total: Number.isFinite(total) ? total : base.total, closedSeenAt: old?.closedSeenAt ?? Date.now() };
   writeJson('local', `tkd.journey.${room}`, j);
   return j;
 }

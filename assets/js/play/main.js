@@ -560,7 +560,9 @@ function closedView() {
   const s = state.strings;
   const snap = state.snap;
   const game = buildState({ room: snap.room, teams: snap.teams, records: snap.records }, state.data);
-  const journey = markClosedSeen(state.room, state.team, game, teamScore(game, state.team, state.data).total);
+  // 最終分數是結算的合計（含成就獎賞卡與捐獻排名），不是遊戲中的分數（teamScore 不含這兩項）
+  const final = settle(game, state.data, { early: isEarly(game) }).rows.find((r) => r.team === state.team);
+  const journey = markClosedSeen(state.room, state.team, game, final ? final.total : teamScore(game, state.team, state.data).total);
   const parts = [];
   if (journey) {
     const { hl, ids } = journeyWords(journey, game.route);
