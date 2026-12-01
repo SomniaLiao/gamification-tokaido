@@ -418,8 +418,9 @@ html[data-lang-mode="both"] .host-qr-title .t-ja { font-size: 1.05rem; }
 .ready-side .ready-joined-title { margin-top: 0.25rem; padding-top: 0.5rem; }
 .ready-side .banner-settings { margin-top: 0.25rem; padding: 0.5rem 0.9rem; font-size: 0.9375rem; line-height: 1.45; }
 html[data-lang-mode="both"] .ready-side .banner-settings .t-ja { font-size: 0.85em; }
-/* 右欄：內層絕對定位，填滿與各組欄位相同的高度。橫幅在上，動態占剩下的空間，超出的部分在下方淡出 */
-.host-feed { display: block; position: relative; min-height: 12rem; }
+/* 右欄：內層絕對定位，填滿與各組欄位相同的高度。橫幅在上，動態占剩下的空間，超出的部分在下方淡出。
+   組數少時各組欄位很矮，右欄至少保留 16rem：関所等橫幅出現時，1280×720 中日並列仍看得到 1 至 2 則動態（D-194） */
+.host-feed { display: block; position: relative; min-height: 16rem; }
 .host-feed-inner { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
 .host-feed-inner > .host-section-title { flex: none; }
 .host-feed-inner > .feed-clip { flex: 1 1 auto; min-height: 0; }
