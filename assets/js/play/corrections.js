@@ -67,7 +67,11 @@ export function menuBar(strings, { open, onToggle, items, disabled, reasonText }
 /** 登記後 30 秒：「剛才的內容正確嗎？〔修改〕」（第 8.8 節第一點、D-62） */
 export function confirmBox(strings, onEdit) {
   const box = el('div', 'confirm-box');
-  box.append(para(strings['P-390']), button(strings['P-221'], onEdit));
+  const line = para(strings['P-390']);
+  // 登記後焦點移到這一行（main.js），下一個 Tab 就是〔修改〕。只讓程式移入焦點（P4-1）
+  line.id = 'confirm-line';
+  line.tabIndex = -1;
+  box.append(line, button(strings['P-221'], onEdit));
   return box;
 }
 

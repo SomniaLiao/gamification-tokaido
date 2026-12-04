@@ -183,8 +183,15 @@ export function initSidebar({ strings, chapters, langSwitch }) {
     // 左側欄蓋住內容時（手機與平板），跳轉後自動關閉
     if (isExpanded() && !DESKTOP.matches) {
       close({ returnFocus: false });
-      // 瀏覽器跳到錨點時會清掉焦點，所以等跳轉完成後再移回「☰」
-      setTimeout(() => toggle.focus({ preventScroll: true }), 0);
+      // 跳轉完成後把焦點移到目標的標題，下一個 Tab 就從那一章開始，與電腦版相同（P4-1）。
+      // 標題本身不能被 Tab 選到，加上 tabindex="-1" 只讓程式移入焦點
+      setTimeout(() => {
+        const target = document.getElementById(pinnedId);
+        const heading = target?.matches('h1, h2, h3, h4') ? target : target?.querySelector('h1, h2, h3, h4') ?? target;
+        if (!heading) { toggle.focus({ preventScroll: true }); return; }
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }, 0);
     }
     setCurrent(pinnedId);
   });

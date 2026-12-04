@@ -270,7 +270,8 @@ function render() {
 /** 焦點所在的欄位：以 id 找回，沒有 id 時以 name 與 value（選項鈕）找回 */
 function captureFocus() {
   const el = document.activeElement;
-  if (!el || el === document.body || !el.matches('input, textarea, select, button, a')) return null;
+  // #confirm-line：登記後移入焦點的「剛才的內容正確嗎？」，輪詢重畫後也要找回（P4-1）
+  if (!el || el === document.body || !el.matches('input, textarea, select, button, a, #confirm-line')) return null;
   const text = el.matches('input[type="text"], input:not([type]), textarea');
   return {
     id: el.id || null,
@@ -1435,6 +1436,8 @@ function register(record) {
   queue.add(rec);
   saveJourney(state.room, state.team, after, teamScore(after, state.team, state.data).total);
   render();
+  // 行動卡關閉後焦點會掉到頁首：移到「剛才的內容正確嗎？」，下一個 Tab 就是〔修改〕（P4-1）
+  document.getElementById('confirm-line')?.focus();
   // 即時標籤：得分動畫播完再滑入（第 10.6.4 節第三點）
   liveLabel(after, [rec.id], state.pop ? POP_MS : 0);
 }
