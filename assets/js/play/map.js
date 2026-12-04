@@ -147,8 +147,8 @@ export function routeMap(strings, data, state, team, { full, selected, reason, t
   createRoute(row, {
     positions: shown,
     label,
-    // 分支圓點與主圓點的名稱要能區分，螢幕閱讀器才聽得出是哪一個（UI-95，P4-1）
-    branchLabel: (item) => attributeText(strings['UI-95'], { name: label(item) }),
+    // 分支圓點與主圓點的名稱要能區分，螢幕閱讀器才聽得出是哪一個（P-228，D-199）
+    branchLabel: (item) => attributeText(strings['P-228'], { name: label(item) }),
     occupied,
     branchOccupied,
     branchUsable: state.joined >= 4,

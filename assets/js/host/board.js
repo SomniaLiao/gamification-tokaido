@@ -115,8 +115,8 @@ export function boardView(strings, data, state) {
     createRoute(row, {
       positions: positionsOfRow,
       label,
-      // 分支圓點與主圓點的名稱要能區分（UI-95，P4-1）
-      branchLabel: (item) => attributeText(strings['UI-95'], { name: label(item) }),
+      // 分支圓點與主圓點的名稱要能區分（P-228，D-199）
+      branchLabel: (item) => attributeText(strings['P-228'], { name: label(item) }),
       occupied,
       branchOccupied,
       branchUsable: state.joined >= 4,
