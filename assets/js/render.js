@@ -62,6 +62,13 @@ function learnItem(entry, context) {
   }
   const ja = appendRuby(element('p', 'learn-ja'), entry.ruby);
   ja.lang = 'ja';
+  // 羅馬拼音（卡片上印的寫法）：接在日語的右側，只在這一章顯示。朗讀只讀 ja，不讀這裡（D-197）
+  if (entry.romaji) {
+    const romaji = element('span', 'learn-romaji');
+    romaji.lang = 'ja-Latn';
+    romaji.textContent = entry.romaji;
+    ja.append(romaji);
+  }
   const zh = element('p', 'learn-zh');
   zh.lang = 'zh-Hant-TW';
   zh.textContent = entry.zh;

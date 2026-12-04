@@ -70,6 +70,14 @@ function checkRuby(entry, id, add) {
   }
 }
 
+// 羅馬拼音（D-197）：可省略。有時只含英文字母，第一個字母大寫、其餘小寫（照卡片的寫法，例：Konpeito）
+function checkRomaji(entry, id, add) {
+  if (entry?.romaji === undefined) return;
+  if (typeof entry.romaji !== 'string' || !/^[A-Z][a-z]*$/.test(entry.romaji)) {
+    add(id, 'romaji', ERROR, `羅馬拼音應只含英文字母，第一個字母大寫、其餘小寫：${entry.romaji}`);
+  }
+}
+
 // ---------- guide.json ----------
 
 // 第 8.4 節的會話句（Tokaido_phrase.md 的「類別-序號」）
@@ -247,6 +255,7 @@ export function checkCards(souvenirs, meals, files) {
     if (![1, 2, 3].includes(card.price)) add(card.id, 'price', ERROR, '價格不是 1 至 3');
     if (!card.zh) add(card.id, 'zh', ERROR, '缺少中文');
     checkRuby(card, card.id, add);
+    checkRomaji(card, card.id, add);
   });
 
   const mealCollector = collector(files.meals);
@@ -260,6 +269,7 @@ export function checkCards(souvenirs, meals, files) {
     if (![1, 2, 3].includes(card.price)) mealCollector.add(card.id, 'price', ERROR, '價格不是 1 至 3');
     if (!card.zh) mealCollector.add(card.id, 'zh', ERROR, '缺少中文');
     checkRuby(card, card.id, mealCollector.add);
+    checkRomaji(card, card.id, mealCollector.add);
   });
   return [...issues, ...mealCollector.issues];
 }
@@ -278,11 +288,14 @@ export function checkLearn(learn, file, { phraseRefs, souvenirs, meals }) {
     if (word.group === 'souvenir' || word.group === 'meal') {
       const source = word.group === 'souvenir' ? souvenirs : meals;
       if (!source?.cards?.some((card) => card.id === word.ref)) add(word.id, 'ref', ERROR, `找不到卡片：${word.ref}`);
+      // 羅馬拼音只存在卡片上，詞彙經 ref 取用，不重複存（D-59、D-197）
+      if (word.romaji !== undefined) add(word.id, 'romaji', ERROR, '特產與膳食的羅馬拼音由卡片取用，詞彙不另存');
       continue;
     }
     if (EXCLUDED_WORDS.some((excluded) => word.ja?.includes(excluded))) add(word.id, 'ja', ERROR, 'F 類不收錄托鉢僧、祈祷師、板前');
     if (!word.zh) add(word.id, 'zh', ERROR, '缺少中文');
     checkRuby(word, word.id, add);
+    checkRomaji(word, word.id, add);
   }
   const phraseIds = new Set(phrases.map((phrase) => phrase.id));
   for (const phrase of phrases) {
