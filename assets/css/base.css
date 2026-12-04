@@ -147,6 +147,8 @@ html:not([data-speech="on"]) .btn-speak { display: none; }
   transform: translate(-50%, -200%);
 }
 .skip-link:focus { transform: translate(-50%, 0); }
+/* 鉄紺底上的日語行不用松葉色（對比 2.32），跟著連結的生成り色（P4-1） */
+html[data-lang-mode="both"] .skip-link .t-ja { color: inherit; }
 
 /* ---------- 按鈕 ---------- */
 .btn {
