@@ -203,11 +203,22 @@ export function orderView(strings, { order, myTeam, lateJoin }) {
   panel.append(panelTitle(strings, 'P-118'));
   const lead = el('p', 'join-lead');
   appendBilingual(lead, strings['P-119']);
+  // 第二句「排在最後的組最先出發」加粗醒目，與主控頁相同（D-173、丙-1）。
+  // 文字不改，中日文各自在第一個句號之後切開，以 textContent 寫入。找不到句號時照常顯示
+  for (const span of lead.querySelectorAll('.t, .t-ja')) {
+    const text = span.textContent;
+    const cut = text.indexOf('。') + 1;
+    if (cut <= 0 || cut >= text.length) continue;
+    const strong = el('strong', 'order-key');
+    strong.textContent = text.slice(cut);
+    span.replaceChildren(document.createTextNode(text.slice(0, cut)), strong);
+  }
   panel.append(lead);
 
   const list = el('ol', 'order-list');
   order.forEach((team, i) => {
-    const li = el('li');
+    // 最先出發的組（順序的最後一組）以醒目的顏色標示，與主控頁相同（D-173、丙-1）
+    const li = el('li', i === order.length - 1 ? 'is-first-mover' : '');
     if (team === myTeam) li.setAttribute('aria-current', 'true');
     const pos = el('span', 'order-pos');
     appendBilingual(pos, strings['P-120'], 'span', { n: i + 1 });

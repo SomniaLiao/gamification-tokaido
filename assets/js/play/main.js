@@ -719,7 +719,9 @@ function playView() {
     // 離線時不知道輪到哪一組，提示列留白
     myTurn: myTurn && !offline,
     turnTeam: turn,
-    waitingInn: !myTurn && here.kind === 'inn' && t.pos.at !== 'INN-0' && t.pos.at !== 'INN-4',
+    // 在旅館等待：還有組沒抵達這間旅館時才顯示。全部到齊後改顯示輪到哪一組（丙-2）
+    waitingInn: !myTurn && here.kind === 'inn' && t.pos.at !== 'INN-0' && t.pos.at !== 'INN-4'
+      && [...game.teams.values()].some((o) => !o.history.some((h) => h.at === t.pos.at)),
     freeGate: myTurn && t.pos.at === 'GATE',
     countdown: myTurn && recorder && state.settings().v5 ? state.countdown : null,
   }));

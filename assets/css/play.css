@@ -281,6 +281,12 @@ html[data-lang-mode="both"] .team-pick-name .t-ja { font-size: 0.8125rem; font-w
 html[data-lang-mode="both"] .team-label .t-ja { font-size: 0.8125rem; font-weight: 400; }
 .order-pos { min-width: 4.5em; color: var(--c-kurotsurubami); font-size: 0.875rem; }
 .order-mine { margin-top: 0.9rem; font-weight: 700; color: var(--c-tetsukon); }
+/* 最先出發的組與「排在最後的組最先出發」：深緋色加粗，與主控頁相同（D-173、丙-1） */
+.join-lead .order-key { color: var(--c-kokihi); font-weight: 700; }
+html[data-lang-mode="both"] .join-lead .order-key { color: var(--c-kokihi); }
+.order-list li.is-first-mover { border: 2px solid var(--c-kokihi); color: var(--c-kokihi); font-weight: 700; }
+.order-list li.is-first-mover[aria-current="true"] { border-left-width: 5px; }
+html[data-lang-mode="both"] .order-list li.is-first-mover .t-ja { color: inherit; }
 
 /* ---------- 遊戲中（第 10.6 節，P2-4） ---------- */
 /* 頁首第二列：錢幣、分數、段在左，房間碼在右 */
