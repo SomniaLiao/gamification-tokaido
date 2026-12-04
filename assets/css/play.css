@@ -463,6 +463,8 @@ html[data-lang-mode="both"] .settle-table th > .t-ja:not(.t-same)::before { cont
 .reflect-count { margin: 0.25rem 0 0; color: var(--c-kurotsurubami); font-size: 0.875rem; text-align: right; }
 .reflect-count.is-over { color: var(--c-kokihi); font-weight: 700; }
 .reflect-error { padding-left: 0.6rem; border-left: 4px solid var(--c-kokihi); color: var(--c-kokihi); }
+/* 清除後保留的文字：送出前請確認（P-826、D-196）。不是錯誤，以藍色的邊線提醒 */
+.reflect-cleared { margin: 0.25rem 0; padding: 0.4rem 0.6rem; border-left: 4px solid var(--c-ai); }
 .reflect-actions { margin-top: 0.75rem; }
 .reflect-actions .btn { min-width: 8rem; }
 .reflect-saved { margin: 0.5rem 0 0; color: var(--c-chitose); font-weight: 700; }

@@ -174,6 +174,7 @@ export function countLine(strings, n) {
  *   companionText：小組模式的同行者，記錄員正在輸入的草稿（沒有時為 null）
  *   busy：送出中
  *   error：送出失敗的訊息編號（E-601 至 E-603 等）
+ *   cleared：教師清除了反思，輸入框保留了編輯中的文字（P-826，D-196）
  *   over：已超過時限
  *   onSubmit
  */
@@ -203,7 +204,14 @@ export function reflectView(strings, opts) {
     const label = el('label', 'reflect-label');
     label.htmlFor = 'reflect-text';
     appendBilingual(label, strings[opts.mode === 'individual' ? 'P-812' : 'P-811']);
-    sec.append(label, opts.input, countLine(strings, charCount(opts.input.value)));
+    sec.append(label);
+    // 輸入框上方：保留的文字是清除前寫的，送出前請確認（D-196）
+    if (opts.cleared) {
+      const note = bi('p', strings['P-826'], null, 'reflect-cleared');
+      note.setAttribute('role', 'status');
+      sec.append(note);
+    }
+    sec.append(opts.input, countLine(strings, charCount(opts.input.value)));
     if (opts.error) sec.append(bi('p', strings[opts.error], null, 'reflect-error'));
     const row = el('div', 'reflect-actions');
     row.append(button(strings[opts.reflection ? 'P-815' : 'P-814'], opts.onSubmit, 'btn btn-primary', opts.busy || opts.over));

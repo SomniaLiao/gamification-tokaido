@@ -104,6 +104,8 @@ const state = {
   reflectDirty: false, // 輸入框有還沒送出的修改
   reflectBusy: false,  // 送出中
   reflectError: null,  // 送出失敗的訊息編號
+  reflectCleared: false, // 教師清除了反思，但輸入框正在編輯而保留了文字：顯示 P-826（D-196）
+  reflectSentAt: 0,    // 最後一次送出成功的時刻。剛送出後的舊快照可能還沒有反思，不當作被清除
   composing: false,    // 輸入法組字中：不重畫
   renderLater: false,  // 組字中有重畫的需要，組字結束後補畫
 };
@@ -445,6 +447,11 @@ function reflectInputFor() {
 
 function onReflectInput(text) {
   state.reflectDirty = true;
+  // 學生自己清空輸入框：P-826 的提醒不再需要（D-196）
+  if (state.reflectCleared && !text) {
+    state.reflectCleared = false;
+    document.querySelector('.reflect-cleared')?.remove();
+  }
   // 字數就地更新，不重畫整個畫面
   document.getElementById('reflect-count')?.replaceWith(countLine(state.strings, charCount(text)));
   if (state.reflectError === 'E-603' || state.reflectError === 'E-403') {
@@ -457,6 +464,33 @@ function onReflectInput(text) {
     lastDraft = JSON.stringify(body);
     draftSender.update(body);
   }
+}
+
+/**
+ * 教師清除了反思：前一份伺服器快照有本組（小組）或本裝置（個人）的反思，這一份沒有（D-196）。
+ * 剛送出的 20 秒內不判斷：送出前發出的讀取可能晚到，帶回還沒有反思的舊快照
+ */
+function reflectionCleared(before, data) {
+  if (!before || before.room?.status !== 'reflecting' || data.room?.status !== 'reflecting') return false;
+  if (!before.reflection || data.reflection) return false;
+  return Date.now() - state.reflectSentAt > 20000;
+}
+
+/**
+ * 反思被清除後的輸入框（D-196）。輸入框的文字只在這個分頁的記憶體中（小組模式另有伺服器上的草稿），
+ * 不存 localStorage 或 sessionStorage，所以沒有本機的草稿要刪。
+ * 不在編輯中：清空。正在編輯（有還沒送出的修改、游標在輸入框中或組字中）：保留文字，顯示 P-826
+ */
+function onReflectionCleared() {
+  if (!reflectInput) return;
+  const editing = state.reflectDirty || state.composing || document.activeElement === reflectInput;
+  if (editing && reflectInput.value.trim()) {
+    state.reflectCleared = true;
+    return;
+  }
+  reflectInput.value = '';
+  state.reflectDirty = false;
+  state.reflectCleared = false;
 }
 
 // reflect 的錯誤 → 畫面的文字（第 10.9 節第七點）。其他（連線失敗等）為 E-602，文字保留在輸入框
@@ -488,6 +522,8 @@ async function submitReflect() {
     const time = res.data && res.data.time ? res.data.time : new Date(serverNow()).toISOString();
     state.snap.reflection = { text, first: old?.first ?? time, last: time, edits: old ? (Number(old.edits) || 0) + 1 : 0 };
     state.reflectDirty = false;
+    state.reflectCleared = false;
+    state.reflectSentAt = Date.now();
     if (!individual && draftSender) {
       draftSender.update(null); // 送出後清掉草稿，同行者改看送出的內容
       lastDraft = 'null';
@@ -536,6 +572,7 @@ function reflectingView() {
     companionText: writer ? null : draftReflectText(),
     busy: state.reflectBusy,
     error: state.reflectError,
+    cleared: state.reflectCleared,
     over: reflectOver(),
     onSubmit: submitReflect,
   }));
@@ -1593,6 +1630,7 @@ function changeTeam() {
   // 反思的輸入框屬於原本的組
   reflectInput = null;
   state.reflectDirty = false;
+  state.reflectCleared = false;
   state.reflectError = null;
   remove('local', `tkd.team.${state.room}`);
   state.team = null;
@@ -1754,6 +1792,7 @@ function receive(data) {
   // 只比較兩份伺服器的快照，載入後的第一份或本機存下的快照不算（D-185）
   if (before?.room?.status === 'playing' && data.room?.status === 'reflecting') state.reflectView = 'settle';
   if (data.room?.status === 'playing') state.reflectView = null;
+  if (reflectionCleared(before, data)) onReflectionCleared();
   state.snap = data;
   // 房間已關閉：不再輪詢，改顯示旅程結束畫面（第 10.10 節）
   if (data.room?.status === 'closed') poller?.stop();
