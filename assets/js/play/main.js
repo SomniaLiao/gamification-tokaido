@@ -261,10 +261,25 @@ function render() {
     return;
   }
   const keep = captureFocus();
+  // 焦點在「剛才的內容正確嗎？〔修改〕」之中（D-198）
+  const inConfirm = Boolean(document.activeElement?.closest?.('.confirm-box'));
   const y = window.scrollY;
   renderView();
   restoreFocus(keep);
   if (window.scrollY !== y) window.scrollTo(0, y);
+  // 30 秒後這一區消失時，焦點不掉回頁首，改移到路線上本組目前的位置（D-198 第 3 點）
+  if (inConfirm && !document.querySelector('.confirm-box')) focusOwnStop();
+}
+
+/** 把焦點移到路線上本組目前的位置（雙點的分支圓點也可以）。找不到時移到路線上方的〔看全程〕 */
+function focusOwnStop() {
+  if (!playing()) return;
+  const pos = gameState().teams.get(state.team)?.pos;
+  if (!pos) return;
+  const button = pos.slot === 'branch'
+    ? document.querySelector(`.stop-branch[data-id="${pos.at}"]`)
+    : document.querySelector(`.stop[data-id="${pos.at}"] > .stop-btn`);
+  (button ?? document.querySelector('.route-tools .btn'))?.focus({ preventScroll: true });
 }
 
 /** 焦點所在的欄位：以 id 找回，沒有 id 時以 name 與 value（選項鈕）找回 */
