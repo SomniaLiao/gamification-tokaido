@@ -54,7 +54,7 @@ const state = {
   role: null,          // recorder、companion
   token: null,         // 記錄員的身分字串，只在記憶體與 storage 中
   snap: null,          // 最新的快照
-  lateJoin: false,     // 開始遊戲之後才加入（P-122）
+  lateJoin: false,     // 開始遊戲之後才以記錄員加入（P-122）。伺服器沒有提供 late 時（第 15 版以前）使用
   roomError: null,     // E-201、E-202
   roomInput: '',       // 輸入框中的房間碼，顯示錯誤後保留，不必重打
   messages: [],        // 暫時的提示：{ ids, kind }
@@ -728,7 +728,11 @@ function playView() {
 
   // 出發前：出發順序與排列方式（D-57）
   if (t.pos.at === 'INN-0' && !t.history.length) {
-    parts.push(orderView(s, { order: game.order, myTeam: team, lateJoin: state.lateJoin }));
+    // 開始後才加入以伺服器的 late 為準：重新整理後、同行者也看得到 P-122（D-205）。
+    // 舊版伺服器沒有這個欄位時，退回這個頁面記下的狀態
+    const mine = state.snap?.teams?.find((x) => x.team === team);
+    const lateJoin = typeof mine?.late === 'boolean' ? mine.late : state.lateJoin;
+    parts.push(orderView(s, { order: game.order, myTeam: team, lateJoin }));
   }
   const here = game.route.places.get(t.pos.at);
   parts.push(hintBar(s, {

@@ -477,6 +477,11 @@ function toIso(v) {
   return v instanceof Date && !isNaN(v.getTime()) ? v.toISOString() : null;
 }
 
+/** 儲存格的日期時間轉為毫秒。不是有效的日期時回傳 null */
+function toTime(v) {
+  return v instanceof Date && !isNaN(v.getTime()) ? v.getTime() : null;
+}
+
 /**
  * 預定結束時刻（D-143）：只輸入時刻（例如 14:30）時，視為「今天」的那個時刻。完整的日期時間照原樣使用。
  * value 為儲存格的值，text 為顯示文字。「今天」以試算表的時區判斷（getSpreadsheetTimeZone）。
@@ -1401,11 +1406,18 @@ function rebuildSnapshot(code, st) {
   records.sort(function (a, b) { return a.seq - b.seq; });
 
   const recorders = {};
+  // 各組第一次發出記錄員身分的時刻（不分有效、失效）。加入時就會發出，所以等於加入的時刻
+  const firstIssued = {};
   recorderTb.rows.forEach(function (r) {
-    if (String(r[recorderTb.col['房間碼']]) === code && String(r[recorderTb.col['狀態']]) === '有效') {
-      recorders[String(r[recorderTb.col['組別']])] = true;
-    }
+    if (String(r[recorderTb.col['房間碼']]) !== code) return;
+    const team = String(r[recorderTb.col['組別']]);
+    if (String(r[recorderTb.col['狀態']]) === '有效') recorders[team] = true;
+    const at = toTime(r[recorderTb.col['建立時間']]);
+    if (at !== null && (firstIssued[team] === undefined || at < firstIssued[team])) firstIssued[team] = at;
   });
+  // 開始後才加入（P-122、D-205）：第一次發出身分的時刻晚於房間的開始時間。
+  // 開始時的出發順序是隨機排列，前台無法從順序分辨，所以由伺服器判斷
+  const startedAt = st.started ? new Date(st.started).getTime() : null;
 
   const teams = teamTb.rows
     .filter(function (r) { return String(r[teamTb.col['房間碼']]) === code && TEAMS.indexOf(String(r[teamTb.col['組別']])) >= 0; })
@@ -1417,6 +1429,7 @@ function rebuildSnapshot(code, st) {
         locked: Number(r[teamTb.col['交接碼錯誤次數']]) >= CLAIM_LIMIT && r[teamTb.col['解除鎖定']] !== true,
         reconciled: !!reconciled[team],
         hasRecorder: !!recorders[team],
+        late: startedAt !== null && firstIssued[team] !== undefined && firstIssued[team] > startedAt,
       };
     })
     .sort(function (a, b) { return a.joined - b.joined; });
@@ -1565,7 +1578,7 @@ function editingMap(code, teams) {
 function publicTeams(code, teams) {
   const idle = idleMap(code, teams);
   return teams.map(function (tm) {
-    return { team: tm.team, joined: tm.joined, recorderIdle: idle[tm.team], locked: tm.locked, reconciled: tm.reconciled };
+    return { team: tm.team, joined: tm.joined, recorderIdle: idle[tm.team], locked: tm.locked, reconciled: tm.reconciled, late: tm.late };
   });
 }
 
