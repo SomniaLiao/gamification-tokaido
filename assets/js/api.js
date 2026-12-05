@@ -14,7 +14,9 @@ import { safeAppsScriptUrl, isValidId } from './paths.js';
 export const POLL_INTERVAL = Object.freeze({ host: 2000, recorder: 3000, companion: 5000 });
 // 寫入失敗後的重試間隔（秒，第 9.7 節第三點），之後每 60 秒
 export const RETRY_SECONDS = Object.freeze([2, 4, 8, 16, 32, 60]);
-const TIMEOUT_MS = 10000;   // 請求逾時（第 9.2 節第三點）
+// 請求逾時（第 9.2 節第三點）。伺服器重讀試算表時偶爾超過 10 秒，放寬為 20 秒，
+// 慢一點的回應不會被當成失敗而重送（D-203）
+const TIMEOUT_MS = 20000;
 // 加入與交接是一次性的寫入，伺服器常需要 5 至 10 秒，逾時放寬為 30 秒（D-128）
 export const LONG_TIMEOUT_MS = 30000;
 const STALL_FACTOR = 4;     // 讀取停滯：超過「間隔 × 4」沒有成功（第 9.7 節第二點）

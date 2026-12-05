@@ -682,11 +682,19 @@ function onOpen() {
 }
 
 /**
- * 教師編輯「設定」或「問句」分頁時，檢查被編輯的列（規格書第 9.1.3 節第三點）。
+ * 教師編輯試算表時：
+ * 一、記下修改的時刻，下一次讀取時重讀房間（作廢、隱藏、狀態、解除鎖定、預定結束時刻等，D-39、D-203）。
+ *     不分分頁一律記下，「設定」「問句」也會影響準備中的房間
+ * 二、編輯「設定」或「問句」分頁時，檢查被編輯的列（規格書第 9.1.3 節第三點）。
  * 手機的試算表 App 是否執行，列入 P2-8 實測
  */
 function onEdit(e) {
   resetMemo();
+  try {
+    cache().put(EDIT_KEY, String(Date.now()), SIX_HOURS);
+  } catch (err) {
+    // 記不下時，教師的修改最晚 STATUS_MAX_SECONDS 秒後生效
+  }
   try {
     const sheet = e.range.getSheet();
     const name = sheet.getName();
@@ -706,24 +714,52 @@ function onEdit(e) {
 // ============================================================
 
 /**
- * 選單操作的共通流程：取得鎖、執行、處理錯誤。
- * 取不到鎖時顯示 GS-17，其他錯誤顯示 GS-18
+ * 選單操作的共通流程：執行、處理錯誤（GS-18）。
+ * 對話框（ask、confirmDialog、notify）會等教師按按鈕，期間不能持有鎖，
+ * 否則所有計分頁與主控頁都要等到教師按下才能讀寫（D-203）。
+ * 所以 fn 先在鎖外問完，真正寫入時才以 underLock 取得鎖
  */
 function menuRun(fn) {
   resetMemo();
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) {
-    notify(t('GS-17'));
-    return;
-  }
   try {
     fn(SpreadsheetApp.getUi());
   } catch (err) {
     console.error(err && err.stack ? err.stack : err);
     notify(t('GS-18'));
+  }
+}
+
+/**
+ * 選單的寫入：取得鎖後重新讀取試算表再執行 write，結束後立刻放開鎖。
+ * write 裡不可以呼叫對話框。取不到鎖時顯示 GS-17，回傳 false。
+ * write 的回傳值為完成後要顯示的訊息（沒有時不顯示），在放開鎖之後才顯示
+ */
+function underLock(write) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    notify(t('GS-17'));
+    return false;
+  }
+  let message = null;
+  try {
+    // 問話的期間其他人可能已經寫入，重新讀取
+    resetMemo();
+    message = write();
   } finally {
     lock.releaseLock();
   }
+  if (message) notify(message);
+  return true;
+}
+
+/** 鎖內重新找出房間（問話期間狀態可能已經改變）。不符時回傳要顯示的訊息 */
+function recheckRoom(code, allowed) {
+  const room = listRooms().filter(function (r) { return r.code === code; })[0];
+  if (!room) return { message: t('GS-14', { room: code }) };
+  if (allowed && allowed.indexOf(room.status) < 0) {
+    return { message: t('GS-15', { room: room.code, status: STATUS_ZH[room.status] || room.statusRaw }) };
+  }
+  return { room: room };
 }
 
 /** 輸入框。按取消或關閉時回傳 null */
@@ -780,14 +816,30 @@ function listRooms() {
 /** 開新房間（GS-20） */
 function menuNewRoom() {
   menuRun(function () {
-    const used = listRooms().map(function (r) { return r.code; });
-    let code;
-    do {
-      code = '';
-      for (let i = 0; i < 5; i++) code += ROOM_CHARS.charAt(Math.floor(Math.random() * ROOM_CHARS.length));
-    } while (used.indexOf(code) >= 0);
-    appendObject('房間', { '房間碼': code, '桌數': 1, '狀態': STATUS_ZH.ready, '建立時間': new Date() });
-    notify(t('GS-20', { room: code }));
+    underLock(function () {
+      const used = listRooms().map(function (r) { return r.code; });
+      let code;
+      do {
+        code = '';
+        for (let i = 0; i < 5; i++) code += ROOM_CHARS.charAt(Math.floor(Math.random() * ROOM_CHARS.length));
+      } while (used.indexOf(code) >= 0);
+      appendObject('房間', { '房間碼': code, '桌數': 1, '狀態': STATUS_ZH.ready, '建立時間': new Date() });
+      return t('GS-20', { room: code });
+    });
+  });
+}
+
+/**
+ * 改變房間狀態的選單共用：鎖外選房間與確認，鎖內再確認一次狀態後寫入，
+ * 並立刻重建快照（各頁下一次讀取就看到新的狀態，D-203）
+ */
+function changeRoomStatus(code, allowed, next, doneId) {
+  underLock(function () {
+    const check = recheckRoom(code, allowed);
+    if (!check.room) return check.message;
+    setRoomCell(check.room.row, '狀態', STATUS_ZH[next]);
+    refreshRoom(code);
+    return t(doneId, { room: code });
   });
 }
 
@@ -806,9 +858,7 @@ function menuStartGame() {
       notify(t('GS-16'));
       return;
     }
-    setRoomCell(room.row, '狀態', STATUS_ZH.playing);
-    applyTransitions(room.code);
-    notify(t('GS-24', { room: room.code }));
+    changeRoomStatus(room.code, ['ready'], 'playing', 'GS-24');
   });
 }
 
@@ -821,9 +871,7 @@ function menuEndEarly() {
       notify(t('GS-16'));
       return;
     }
-    setRoomCell(room.row, '狀態', STATUS_ZH.reflecting);
-    applyTransitions(room.code);
-    notify(t('GS-26', { room: room.code }));
+    changeRoomStatus(room.code, ['playing'], 'reflecting', 'GS-26');
   });
 }
 
@@ -836,10 +884,20 @@ function menuCloseRoom() {
       notify(t('GS-16'));
       return;
     }
-    setRoomCell(room.row, '狀態', STATUS_ZH.closed);
-    applyTransitions(room.code);
-    notify(t('GS-28', { room: room.code }));
+    changeRoomStatus(room.code, ['ready', 'playing', 'reflecting'], 'closed', 'GS-28');
   });
+}
+
+/** 這個房間被鎖定的組（交接碼錯誤達上限） */
+function lockedTeams(code) {
+  const tb = readTable('組別');
+  const locked = [];
+  tb.rows.forEach(function (r, i) {
+    if (String(r[tb.col['房間碼']]) === code && Number(r[tb.col['交接碼錯誤次數']]) >= CLAIM_LIMIT) {
+      locked.push({ team: String(r[tb.col['組別']]), row: tb.rowNumbers[i] });
+    }
+  });
+  return { tb: tb, locked: locked };
 }
 
 /** 解除交接碼鎖定（GS-29 至 GS-32） */
@@ -847,13 +905,7 @@ function menuUnlock() {
   menuRun(function (ui) {
     const room = chooseRoom(ui);
     if (!room) return;
-    const tb = readTable('組別');
-    const locked = [];
-    tb.rows.forEach(function (r, i) {
-      if (String(r[tb.col['房間碼']]) === room.code && Number(r[tb.col['交接碼錯誤次數']]) >= CLAIM_LIMIT) {
-        locked.push({ team: String(r[tb.col['組別']]), row: tb.rowNumbers[i] });
-      }
-    });
+    const locked = lockedTeams(room.code).locked;
     if (!locked.length) {
       notify(t('GS-30', { room: room.code }));
       return;
@@ -869,11 +921,28 @@ function menuUnlock() {
       notify(t('GS-31', { team: input }));
       return;
     }
-    setCell(tb, target.row, '交接碼錯誤次數', 0);
-    setCell(tb, target.row, '解除鎖定', false);
-    invalidateRoom(room.code);
-    notify(t('GS-32', { team: TEAM_NAME_IDS[target.team] ? teamName(target.team) : target.team }));
+    underLock(function () {
+      // 鎖內重新讀取列號（問話期間教師可能排序過分頁）
+      const now = lockedTeams(room.code);
+      const row = now.locked.filter(function (x) { return x.team === target.team; })[0];
+      if (row) {
+        setCell(now.tb, row.row, '交接碼錯誤次數', 0);
+        setCell(now.tb, row.row, '解除鎖定', false);
+        refreshRoom(room.code);
+      }
+      return t('GS-32', { team: TEAM_NAME_IDS[target.team] ? teamName(target.team) : target.team });
+    });
   });
+}
+
+/** 這個房間的反思列 */
+function roomReflections(code) {
+  const tb = readTable('反思');
+  const mine = [];
+  tb.rows.forEach(function (r, i) {
+    if (String(r[tb.col['房間碼']]) === code) mine.push({ values: r, row: tb.rowNumbers[i] });
+  });
+  return { tb: tb, mine: mine };
 }
 
 /** 清除這個房間的反思（GS-33 至 GS-36）：先封存再移除，並解除反思模式的鎖定（D-32） */
@@ -881,18 +950,15 @@ function menuClearReflections() {
   menuRun(function (ui) {
     const room = chooseRoom(ui);
     if (!room) return;
-    const tb = readTable('反思');
-    const mine = [];
-    tb.rows.forEach(function (r, i) {
-      if (String(r[tb.col['房間碼']]) === room.code) mine.push({ values: r, row: tb.rowNumbers[i] });
-    });
+    const found = roomReflections(room.code);
+    const mine = found.mine;
     if (!mine.length) {
       notify(t('GS-35', { room: room.code }));
       return;
     }
     let last = null;
     mine.forEach(function (x) {
-      const d = x.values[tb.col['最後修改時間']];
+      const d = x.values[found.tb.col['最後修改時間']];
       if (d instanceof Date && (!last || d > last)) last = d;
     });
     const input = ask(ui, t('GS-33', { room: room.code, n: mine.length, time: last ? formatTime(last) : '' }));
@@ -904,31 +970,39 @@ function menuClearReflections() {
       notify(t('GS-34'));
       return;
     }
-    const now = new Date();
-    mine.forEach(function (x) {
-      const obj = { '封存時間': now };
-      REFLECTION_HEADERS.forEach(function (h) {
-        const v = x.values[tb.col[h]];
-        obj[h] = typeof v === 'string' ? safeCell(v) : v;
+    underLock(function () {
+      // 鎖內重新讀取：問話期間可能有新的反思送出，一併封存
+      const cur = roomReflections(room.code);
+      const tb = cur.tb;
+      const now = new Date();
+      cur.mine.forEach(function (x) {
+        const obj = { '封存時間': now };
+        REFLECTION_HEADERS.forEach(function (h) {
+          const v = x.values[tb.col[h]];
+          obj[h] = typeof v === 'string' ? safeCell(v) : v;
+        });
+        appendObject('反思封存', obj);
       });
-      appendObject('反思封存', obj);
+      // 由下往上刪除，列號才不會錯位
+      cur.mine.map(function (x) { return x.row; }).sort(function (a, b) { return b - a; }).forEach(function (row) {
+        tb.sheet.deleteRow(row);
+      });
+      dirty('反思');
+      const check = recheckRoom(room.code);
+      if (check.room) setRoomCell(check.room.row, '反思模式', '');
+      refreshRoom(room.code);
+      return t('GS-36', { n: cur.mine.length });
     });
-    // 由下往上刪除，列號才不會錯位
-    mine.map(function (x) { return x.row; }).sort(function (a, b) { return b - a; }).forEach(function (row) {
-      tb.sheet.deleteRow(row);
-    });
-    dirty('反思');
-    setRoomCell(room.row, '反思模式', '');
-    invalidateRoom(room.code);
-    notify(t('GS-36', { n: mine.length }));
   });
 }
 
 /** 重新建立欄位（GS-11） */
 function menuRebuild() {
   menuRun(function () {
-    buildStructure();
-    notify(t('GS-11'));
+    underLock(function () {
+      buildStructure();
+      return t('GS-11');
+    });
   });
 }
 
@@ -1038,7 +1112,8 @@ function applyTransitions(code) {
     cell('反思模式').setValue('');
   }
 
-  invalidateRoom(code);
+  // 不清除快取（D-203）：呼叫者 refreshRoom 會寫入新的狀態與快照。
+  // 先清除的話，重建的這幾秒內讀取的請求找不到快照，會全部排隊各自重建
   // 預定結束時刻有值時才多讀一次顯示文字（只輸入時刻時用，D-143）
   const endValue = r[c['預定結束時刻']];
   const plannedEndText = endValue === '' || endValue === null ? '' : String(cell('預定結束時刻').getDisplayValue());
@@ -1068,11 +1143,6 @@ function expireRecorders(code, team) {
   });
   const cache = CacheService.getScriptCache();
   (team ? [team] : TEAMS).forEach(function (tm) { cache.remove('rec:' + code + ':' + tm); });
-}
-
-/** 清除房間的狀態與快照快取，下一次讀取時從試算表重建 */
-function invalidateRoom(code) {
-  CacheService.getScriptCache().removeAll(['status:' + code, 'snap:' + code]);
 }
 
 // ============================================================
@@ -1176,7 +1246,12 @@ function sha256(s) {
 // ============================================================
 
 const SIX_HOURS = 6 * 3600;
-const STATUS_SECONDS = 10;
+// 房間的狀態最久多少秒重讀一次「房間」分頁（D-203）。
+// 前台的寫入與選單會立刻重建，教師在試算表的修改由 onEdit 標記，下一次讀取就重讀（D-39 的 10 秒內）。
+// 這個秒數只是保底，處理時限到期這類依時間的轉換，以及 onEdit 沒有執行的情況
+const STATUS_MAX_SECONDS = 60;
+// 教師最後一次在試算表修改的時刻（毫秒），由 onEdit 寫入
+const EDIT_KEY = 'edit';
 // CacheService 每個值的上限為 100KB。中文在 UTF-8 中占 3 位元組，所以以字元數的三分之一切段
 const CHUNK = 30000;
 
@@ -1210,17 +1285,43 @@ function getLarge(key) {
 }
 
 /**
- * 房間的狀態、設定與問句，快取 10 秒。教師在試算表的修改最多 10 秒生效（D-39）。
- * 快取過期時重讀「房間」分頁、處理狀態轉換，並重建快照（作廢與隱藏一併重讀，規格書第 9.4 節）
+ * 快取中的房間狀態。回傳 { st, fresh }，沒有快取時 st 為 null。
+ * 狀態保存 6 小時，不會自己消失。fresh 表示不需要重讀：重讀後未滿 STATUS_MAX_SECONDS 秒，
+ * 而且之後教師沒有在試算表修改（D-203）
+ */
+function cachedStatus(code) {
+  const got = cache().getAll(['status:' + code, EDIT_KEY]);
+  const text = got['status:' + code];
+  if (!text) return { st: null, fresh: false };
+  const st = JSON.parse(text);
+  const at = Number(st.cachedAt) || 0;
+  const editAt = Number(got[EDIT_KEY]) || 0;
+  return { st: st, fresh: Date.now() - at < STATUS_MAX_SECONDS * 1000 && editAt < at };
+}
+
+/**
+ * 房間的狀態、設定與問句（讀取用）。需要重讀時重讀「房間」分頁、處理狀態轉換，
+ * 並重建快照（作廢與隱藏一併重讀，規格書第 9.4 節）。
+ * 讀取不排隊（D-203）：已有舊的狀態時，只「試一次」取得鎖，拿不到表示有人正在重讀，
+ * 先回傳舊的狀態（最多舊幾秒）。只有完全沒有快取時才等鎖
  */
 function roomStatus(code) {
-  const cached = cache().get('status:' + code);
-  if (cached) return JSON.parse(cached);
-  return withLock(function () {
-    const again = cache().get('status:' + code);
-    if (again) return JSON.parse(again);
+  const c = cachedStatus(code);
+  if (c.st && c.fresh) return c.st;
+  const lock = LockService.getScriptLock();
+  if (c.st) {
+    if (!lock.tryLock(0)) return c.st;
+  } else if (!lock.tryLock(10000)) {
+    throw new ApiError('busy');
+  }
+  try {
+    // 等鎖的期間，別人可能已經重讀過
+    const again = cachedStatus(code);
+    if (again.st && again.fresh) return again.st;
     return refreshRoom(code).status;
-  });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** 重讀房間、處理狀態轉換、重建快照（呼叫者已經取得鎖） */
@@ -1228,7 +1329,8 @@ function refreshRoom(code) {
   const info = applyTransitions(code);
   if (!info) throw new ApiError('room_not_found');
   const st = statusFromRow(code, info);
-  cache().put('status:' + code, JSON.stringify(st), STATUS_SECONDS);
+  st.cachedAt = Date.now();
+  cache().put('status:' + code, JSON.stringify(st), SIX_HOURS);
   const snap = rebuildSnapshot(code, st);
   return { status: st, snap: snap };
 }
@@ -1375,17 +1477,26 @@ function recordSeq(r, col, rowNumber) {
   return n > 0 ? n : rowNumber;
 }
 
-/** 讀取快照。快取被清除時從試算表重建 */
+/** 快取中的快照，沒有時回傳 null */
+function cachedSnapshot(code) {
+  const text = getLarge('snap:' + code);
+  if (!text) return null;
+  const s = JSON.parse(text);
+  const body = JSON.parse(s.content);
+  body.rev = s.rev;
+  return body;
+}
+
+/**
+ * 讀取快照。快取被清除時從試算表重建。
+ * 取得鎖之後要再看一次快取：排隊的期間別人可能已經重建好了。
+ * 少了這一步時，排隊的每個請求都會各自重建一次，佇列消化不完（CYH53，D-203）
+ */
 function snapshot(code) {
   roomStatus(code);
-  const text = getLarge('snap:' + code);
-  if (text) {
-    const s = JSON.parse(text);
-    const body = JSON.parse(s.content);
-    body.rev = s.rev;
-    return body;
-  }
-  return withLock(function () { return refreshRoom(code).snap; });
+  const snap = cachedSnapshot(code);
+  if (snap) return snap;
+  return withLock(function () { return cachedSnapshot(code) || refreshRoom(code).snap; });
 }
 
 // ---------- 心跳、草稿 ----------
@@ -1706,8 +1817,8 @@ function needStatus(st, allowed) {
 
 /** 已經取得鎖時讀取房間的狀態（不再取一次鎖） */
 function statusLocked(code) {
-  const cached = cache().get('status:' + code);
-  return cached ? JSON.parse(cached) : refreshRoom(code).status;
+  const c = cachedStatus(code);
+  return c.st && c.fresh ? c.st : refreshRoom(code).status;
 }
 
 /** 「組別」分頁中這一組的列 */
@@ -1890,7 +2001,7 @@ function actionClaim(req) {
     if (!hash || handoffCode(hash) !== req.code) {
       count += 1;
       set('交接碼錯誤次數', count);
-      invalidateRoom(code);
+      refreshRoom(code);
       // 剩餘次數供 E-302「還可以再試 {left} 次」使用（D-126）
       if (count >= CLAIM_LIMIT) throw new ApiError('locked');
       throw new ApiError('code_wrong', { left: CLAIM_LIMIT - count });
