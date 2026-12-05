@@ -4,6 +4,7 @@
 
 import { appendBilingual } from '../i18n.js';
 import { createIcon } from '../route-svg.js';
+import { categoryLabel } from '../cat-icon.js';
 import { encounterChoices, mealChoices, shrineMax, villageChoices, deckExhausted } from '../game/conditions.js';
 import { souvenirCounts, souvenirGain, souvenirPoints } from '../game/score.js';
 import { PANO_SIZE } from '../game/rules.js';
@@ -48,7 +49,8 @@ function choices(name, items, value, onChange, extraClass = '') {
     input.disabled = Boolean(item.disabled);
     input.addEventListener('change', () => onChange(item.value));
     const span = el('span');
-    if (item.text) appendBilingual(span, item.text, 'span', item.vars);
+    if (item.node) span.append(item.node);
+    else if (item.text) appendBilingual(span, item.text, 'span', item.vars);
     else span.textContent = item.plain;
     lab.append(input, span);
     wrap.append(lab);
@@ -56,9 +58,9 @@ function choices(name, items, value, onChange, extraClass = '') {
   return wrap;
 }
 
-/** 卡名：「V07 わらじ（草鞋）」這種寫法，日語與中文都列 */
+/** 卡名：只顯示名稱。實體卡片沒有編號，id 只供程式使用（D-201） */
 function cardText(card) {
-  return { zh: `${card.id} ${card.zh}`, ja: `${card.id} ${card.ja}` };
+  return { zh: card.zh, ja: card.ja };
 }
 
 /**
@@ -68,7 +70,7 @@ function cardPicker(strings, data, draft, cards, onPick, name) {
   const box = el('div', 'card-pick');
   const cats = data.souvenirs.categories.filter((c) => cards.some((x) => x.cat === c.id));
   box.append(label(strings, 'P-326'));
-  box.append(choices(`${name}-cat`, cats.map((c) => ({ value: c.id, text: c.name })), draft[`${name}Cat`], (v) => {
+  box.append(choices(`${name}-cat`, cats.map((c) => ({ value: c.id, node: categoryLabel(c) })), draft[`${name}Cat`], (v) => {
     draft[`${name}Cat`] = v;
     draft.redraw();
   }));
@@ -93,7 +95,7 @@ function villageFields(strings, data, state, team, draft, budget) {
   const counts = souvenirCounts(owned, data.souvenirs);
   const unsold = v.cards.map((id) => cardById.get(id)).filter((c) => !draft.buy.includes(c.id));
 
-  // 類別預覽表：不列卡名，學生依桌上卡片右下角的類別圖示對照
+  // 類別預覽表：不列卡名，學生依桌上卡片右下角的類別圖示對照。類別欄加上本站的圖示（D-201）
   nodes.push(label(strings, 'P-320'));
   const table = el('table', 'preview');
   const head = el('tr');
@@ -108,7 +110,7 @@ function villageFields(strings, data, state, team, draft, budget) {
     const left = unsold.filter((c) => c.cat === cat.id);
     const tr = el('tr');
     const name = el('td');
-    appendBilingual(name, cat.name);
+    name.append(categoryLabel(cat));
     const price = el('td', 'num');
     if (left.length) {
       const min = Math.min(...left.map((c) => c.price));

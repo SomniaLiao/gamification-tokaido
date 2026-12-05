@@ -374,6 +374,9 @@ html[data-lang-mode="both"] .seg-option input:checked + span .t-ja { color: inhe
 .learn-group + .learn-group { margin-top: 1.75rem; }
 .learn-group-title { margin: 0 0 0.6rem; color: var(--c-tetsukon); font-size: 1.0625rem; }
 h5.learn-group-title { margin-top: 1rem; font-size: 0.9375rem; }
+/* 特產卡的分組標題：類別圖示在名稱前（D-201）。中日並列時兩種語言排在同一行 */
+.learn-group-title-cat { display: flex; flex-wrap: wrap; gap: 0 0.4em; align-items: center; }
+html[data-lang-mode="both"] .learn-group-title-cat .t { margin-right: 0.35em; }
 html[data-lang-mode="both"] .learn-group-title .t { display: inline; margin-right: 0.75em; }
 .learn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
 .learn-item {

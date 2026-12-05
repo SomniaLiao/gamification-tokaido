@@ -5,6 +5,7 @@ import { renderBoard } from './board-svg.js';
 import { appendBilingual, appendChapterTitle, attributeText, fillText, LANG_EVENT } from './i18n.js';
 import { safeInternalPath } from './paths.js';
 import { createIcon, LOCATION_KINDS } from './route-svg.js';
+import { categoryIcon } from './cat-icon.js';
 import { appendRuby } from './ruby.js';
 import { speak } from './speech.js';
 import { INN_NAME_IDS } from './game/rules.js';
@@ -108,7 +109,16 @@ function renderLearn(block, context) {
       const wrap = element('div', 'learn-group', bilingual('h4', 'learn-group-title', group.name, context));
       for (const category of context.data.souvenirCategories) {
         const entries = words.filter((word) => word.cat === category.id);
-        if (entries.length > 0) wrap.append(learnGroup(category.name, entries, context, 'h5'));
+        if (entries.length === 0) continue;
+        const group = learnGroup(category.name, entries, context, 'h5');
+        // 分組標題的類別名稱前加圖示（D-201）。圖示只是標示，和卡片上的圖示不同（G3-11）
+        const icon = categoryIcon(category.id);
+        if (icon) {
+          const title = group.querySelector('.learn-group-title');
+          title.classList.add('learn-group-title-cat');
+          title.prepend(icon);
+        }
+        wrap.append(group);
       }
       node.append(wrap);
     } else {

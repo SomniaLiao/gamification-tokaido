@@ -387,3 +387,20 @@ html[data-lang-mode="both"] .start-screen-btn .t-ja { color: inherit; }
 /* 頁首的「🔊 音效／🔇 靜音」（第 5.6 節第二點）：中日並列時上下兩行 */
 .sound-btn-label { display: grid; line-height: 1.25; }
 html[data-lang-mode="both"] .sound-btn .t-ja { margin-top: 0; color: inherit; font-size: 0.9em; }
+
+/* 特產卡類別的圖示（D-201）：以 mask 挖出圖形，底色用文字顏色，所以圖示跟隨文字的顏色 */
+.cat-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.5em; /* 一般字級 16px 時為 24px，與圖示檔的原始大小相同，線條最清楚 */
+  height: 1.5em;
+  background-color: currentColor;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+.cat-icon[data-cat="komono"] { -webkit-mask-image: url("../img/icons/cat-komono.svg"); mask-image: url("../img/icons/cat-komono.svg"); }
+.cat-icon[data-cat="irui"] { -webkit-mask-image: url("../img/icons/cat-irui.svg"); mask-image: url("../img/icons/cat-irui.svg"); }
+.cat-icon[data-cat="kogeihin"] { -webkit-mask-image: url("../img/icons/cat-kogeihin.svg"); mask-image: url("../img/icons/cat-kogeihin.svg"); }
+.cat-icon[data-cat="shokuhin"] { -webkit-mask-image: url("../img/icons/cat-shokuhin.svg"); mask-image: url("../img/icons/cat-shokuhin.svg"); }
+/* 圖示＋類別名稱：中日並列時名稱上下兩行，圖示對齊兩行的中間 */
+.cat-label { display: inline-flex; gap: 0.4em; align-items: center; text-align: left; }

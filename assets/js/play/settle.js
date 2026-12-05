@@ -3,7 +3,8 @@
 // 文字一律以 textContent 寫入。成就獎賞的名稱取自說明頁的 G5-21（D-180），標題沿用 H-502 至 H-504（D-181）
 
 import { appendBilingual } from '../i18n.js';
-import { INN_NAME_IDS } from '../game/rules.js';
+import { INN_NAME_IDS, SOUVENIR_LAYER_POINTS } from '../game/rules.js';
+import { categoryLabel } from '../cat-icon.js';
 import { teamLabel } from './join.js';
 
 // 成就獎賞的順序：與 G5-21 表格的列相同（美食專家、浴場達人、親善大使、收藏家）
@@ -50,6 +51,64 @@ export function placeLabel(strings, data, game, at) {
   const block = data.locations.find((b) => b.kind === place?.kind);
   const title = block ? block.title : { zh: '', ja: '' };
   return { zh: `${at} ${title.zh}`.trim(), ja: `${at} ${title.ja}`.trim() };
+}
+
+/** 第 n 張依序得 1、3、5、7 分，一組的算式寫成「1＋3＋5」（全形加號，D-201） */
+function groupFormula(n) {
+  return Array.from({ length: n }, (_, i) => String(i * 2 + 1)).join('＋');
+}
+
+/** 卡名以「、」連接，中日各一行 */
+function cardNames(cards) {
+  return { zh: cards.map((c) => c.zh).join('、'), ja: cards.map((c) => c.ja).join('、') };
+}
+
+/**
+ * 結算的特產區塊（D-201）。上層依類別列出本組的特產卡，下層列出建議的分組。
+ * 讓各組對照桌上的卡，確認分數明細的「特產」怎麼算出來（第 8.5 節第六點）
+ */
+function souvenirSection(strings, data, mine) {
+  const sec = el('section', 'settle-sec settle-souvenir');
+  sec.append(bi('h2', strings['P-718'], null, 'settle-h'));
+  const cardById = new Map(data.souvenirs.cards.map((c) => [c.id, c]));
+  const owned = mine.souvenirs.map((id) => cardById.get(id)).filter(Boolean);
+  if (!owned.length) {
+    sec.append(bi('p', strings['P-725'], null, 'settle-none'));
+    return sec;
+  }
+
+  // 上層：類別名稱（前加圖示）與卡名。卡名依登記的先後（filter 不改變原本的順序）
+  sec.append(bi('h3', strings['P-721'], { n: owned.length }, 'settle-sub'));
+  const cats = el('ul', 'settle-cats');
+  const byCat = new Map();
+  for (const cat of data.souvenirs.categories) {
+    const list = owned.filter((c) => c.cat === cat.id);
+    if (!list.length) continue;
+    byCat.set(cat.id, list);
+    const li = el('li');
+    li.append(categoryLabel(cat, 'settle-cat-name'), bi('span', cardNames(list), null, 'settle-cat-cards'));
+    cats.append(li);
+  }
+  sec.append(cats);
+
+  // 下層：第 j 組由張數 ≥ j 的類別各出一張（各類別的第 j 張）。
+  // 每組的分數為 1＋3＋5…，各組合計等於分數明細的「特產」（souvenirPoints 的分層算法相同）
+  const groups = el('ol', 'settle-groups');
+  const most = Math.max(...[...byCat.values()].map((list) => list.length));
+  for (let j = 0; j < most; j += 1) {
+    const cards = [...byCat.values()].filter((list) => list.length > j).map((list) => list[j]);
+    const li = el('li', 'settle-group');
+    // 順序依 D-201：P-722、卡名、算式與 P-723
+    const name = bi('div', strings['P-722'], { n: j + 1 }, 'tl settle-group-name');
+    const score = el('div', 'settle-group-score');
+    const formula = el('span', 'settle-formula');
+    formula.textContent = groupFormula(cards.length);
+    score.append(formula, bi('span', strings['P-723'], { score: SOUVENIR_LAYER_POINTS[cards.length] }, 'tl settle-gain'));
+    li.append(name, bi('div', cardNames(cards), null, 'settle-group-cards'), score);
+    groups.append(li);
+  }
+  sec.append(groups, bi('p', strings['P-724'], null, 'card-note'));
+  return sec;
 }
 
 /**
@@ -166,23 +225,8 @@ export function settleView(strings, result, { team, game, data, awardNames, unse
   rk.append(table);
   box.append(rk);
 
-  // 建議的特產分組（P-718）：本組的特產卡，每組各類別一張（第 8.5 節）
-  if (mine && mine.groups.length) {
-    const gp = el('section', 'settle-sec');
-    gp.append(bi('h2', strings['P-718'], null, 'settle-h'));
-    const names = new Map(data.souvenirs.cards.map((c) => [c.id, c]));
-    const ol = el('ol', 'settle-groups');
-    for (const g of mine.groups) {
-      const li = el('li');
-      appendBilingual(li, {
-        zh: g.map((id) => names.get(id)?.zh ?? id).join('、'),
-        ja: g.map((id) => names.get(id)?.ja ?? id).join('、'),
-      });
-      ol.append(li);
-    }
-    gp.append(ol);
-    box.append(gp);
-  }
+  // 建議的特產分組（P-718，第 8.5 節第六點、D-201）
+  if (mine) box.append(souvenirSection(strings, data, mine));
 
   // 未計入（提前結束時，第 10.8 節第四點、E-501 至 E-504）
   if (result.early && unsent && (unsent.records.length || unsent.draft)) {

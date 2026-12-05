@@ -1160,7 +1160,7 @@ function orphanItems(game) {
   });
 }
 
-/** 行動的內容，讓新記錄員對照桌上的卡片（卡名、數字取自素材的資料） */
+/** 行動的內容，讓新記錄員對照桌上的卡片（卡名、數字取自素材的資料。卡名不加編號，D-201） */
 function actDetail(act, body) {
   const s = state.strings;
   const out = [];
@@ -1170,12 +1170,12 @@ function actDetail(act, body) {
   const named = (ids) => ids.filter((id) => cards.has(id)).map((id) => cards.get(id));
   if (Array.isArray(act.buy) && act.buy.length) {
     const list = named(act.buy);
-    out.push({ zh: list.map((c) => `${c.id} ${c.zh}`).join('、'), ja: list.map((c) => `${c.id} ${c.ja}`).join('、') });
+    out.push({ zh: list.map((c) => c.zh).join('、'), ja: list.map((c) => c.ja).join('、') });
   }
   if (act.value === 2 || act.value === 3) out.push(fill(s['P-308'], { n: act.value }));
   if ([1, 2, 3].includes(act.donate)) out.push(fill(s['P-346'], { n: act.donate }));
   if (ENC_IDS[act.enc]) out.push(s[ENC_IDS[act.enc]]);
-  if (act.card && cards.has(act.card)) out.push({ zh: `${act.card} ${cards.get(act.card).zh}`, ja: `${act.card} ${cards.get(act.card).ja}` });
+  if (act.card && cards.has(act.card)) out.push({ zh: cards.get(act.card).zh, ja: cards.get(act.card).ja });
   if (typeof act.pano === 'string') {
     const block = state.data.locations.find((b) => b.kind === act.pano);
     if (block) out.push(block.title);

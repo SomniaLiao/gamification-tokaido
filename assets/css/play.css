@@ -418,9 +418,17 @@ html[data-lang-mode="both"] .settle-h .t-ja { font-size: 0.875rem; color: inheri
 .settle-none { color: var(--c-kurotsurubami); }
 .settle-num { font-family: var(--font-code); font-weight: 700; }
 .settle-gain { color: var(--c-chitose); font-weight: 700; }
-.settle-groups { counter-reset: grp; }
-.settle-groups li { counter-increment: grp; padding: 0.3rem 0; border-bottom: 1px solid var(--c-neri); }
-.settle-groups li::before { content: counter(grp) ". "; font-family: var(--font-code); color: var(--c-kurotsurubami); }
+/* 結算的特產區塊（D-201）：上層依類別列出卡名，下層為建議的分組 */
+.settle-sub { margin: 0.2rem 0 0.3rem; color: var(--c-binroji); font-size: 1rem; }
+html[data-lang-mode="both"] .settle-sub .t { display: inline; margin-right: 0.6em; }
+html[data-lang-mode="both"] .settle-sub .t-ja { font-size: 0.875rem; }
+.settle-cats { margin: 0 0 0.9rem; padding: 0; list-style: none; }
+.settle-cats li { display: grid; grid-template-columns: minmax(7.5rem, auto) 1fr; gap: 0.2rem 0.75rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--c-neri); }
+.settle-cat-name { color: var(--c-tetsukon); font-weight: 700; }
+.settle-groups li.settle-group { display: grid; gap: 0.2rem; padding: 0.5rem 0.75rem; margin-bottom: 0.4rem; border-left: 4px solid var(--c-tetsukon); border-radius: 0 6px 6px 0; background: var(--c-hakuji); }
+.settle-group-name { color: var(--c-tetsukon); font-weight: 700; }
+.settle-group-score { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; align-items: baseline; padding-top: 0.25rem; border-top: 1px dashed var(--c-rikyu); }
+.settle-formula { font-family: var(--font-code); font-size: 1.0625rem; color: var(--c-binroji); }
 .settle-unsent { padding: 0.6rem 0.8rem; border-left: 4px solid var(--c-kokihi); background: var(--c-hakuji); }
 .settle-team { display: inline-flex; gap: 0.4rem; align-items: center; }
 /* 中日並列時，表格的項目名稱排成一行（中文／日文），表格不會太長 */

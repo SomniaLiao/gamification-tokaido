@@ -144,6 +144,7 @@ export function settle(state, data, { early = false } = {}) {
       awards: won,
       awardCount: won.length + s.panoBonusKinds.length,
       at: t.pos.at,
+      souvenirs: t.souvenirs.slice(), // 登記的先後，含職人給的卡（結算的特產區塊，D-201）
       groups: souvenirGroups(t.souvenirs, data.souvenirs),
     };
   });
