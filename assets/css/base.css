@@ -128,6 +128,7 @@ html:not([data-speech="on"]) .btn-speak { display: none; }
   background: var(--c-gofun);
   box-shadow: 0 4px 12px rgb(23 24 75 / 0.18);
 }
+.lang-pop-menu.is-start { right: auto; left: 0; }
 .lang-pop-menu[hidden] { display: none; }
 .lang-pop-option { position: relative; display: block; }
 .lang-pop-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }

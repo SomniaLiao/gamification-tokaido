@@ -227,6 +227,12 @@ export function createLangButton(labelText) {
   document.addEventListener(LANG_EVENT, updateLabel);
 
   const setOpen = (open) => {
+    // 選單預設對齊按鈕的右緣往左展開。按鈕在畫面左半部時（手機的計分頁），
+    // 往左展開會超出螢幕，改為對齊左緣往右展開（P4-2）
+    if (open) {
+      const box = button.getBoundingClientRect();
+      menu.classList.toggle('is-start', box.left + box.width / 2 < window.innerWidth / 2);
+    }
     menu.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
     if (open) menu.querySelector('input:checked')?.focus();
