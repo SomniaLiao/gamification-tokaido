@@ -1620,8 +1620,11 @@ async function chooseTeam(team, attempt = 0) {
       if (res.data.role === 'recorder') {
         state.token = res.data.token;
         state.lateJoin = status === 'playing';
-        // 預設存 sessionStorage。無法保存時提醒不要重新整理（E-305）
+        // 預設存 sessionStorage。無法保存時提醒不要重新整理（E-305），這時不顯示 P-507
         if (!api.saveToken(state.room, res.data.token, false)) say(['E-305'], 'warn');
+        // 房間不是準備中時，遊戲畫面沒有角色說明（P-107），改以提示顯示一次 P-507（D-204 補充）。
+        // D-127 的重新發給也走這裡。準備中的畫面上方已有 P-107，不重複
+        else if (status && status !== 'ready') say(['P-507'], 'info');
       }
     } else if (res.retryable) {
       // 連線錯誤：依重試的間隔再送一次 join
