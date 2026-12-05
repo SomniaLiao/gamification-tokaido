@@ -175,7 +175,8 @@ function renderHead() {
     line.className = 'tl';
     appendBilingual(line, s['P-203'], 'span', { room: state.room });
     room.append(line);
-    const game = playing() ? gameState() : null;
+    // 本組還不在快照時先不顯示錢幣與分數（teamInSnapshot）
+    const game = playing() && teamInSnapshot() ? gameState() : null;
     if (game) {
       const t = game.teams.get(state.team);
       const here = game.route.places.get(t.pos.at);
@@ -381,6 +382,13 @@ function renderView() {
   }
   if (room.status !== 'playing') {
     main.replaceChildren(...parts);
+    return;
+  }
+  // 開始後才加入：join 成功後、下一次讀取拿到含本組的快照之前，先顯示讀取中
+  if (!teamInSnapshot()) {
+    const p = document.createElement('p');
+    p.className = 'join-loading';
+    main.replaceChildren(appendBilingual(p, s['UI-10']));
     return;
   }
   main.replaceChildren(...playView());
@@ -653,6 +661,14 @@ function tickDeadline() {
 
 function playing() {
   return Boolean(state.team && state.data && state.snap && state.snap.room && state.snap.room.status === 'playing');
+}
+
+/**
+ * 快照裡有沒有本組。開始後才加入的組，在 join 送出前與 join 成功後的第一次讀取之前，
+ * 快照裡還沒有這一組，直接取本組的位置、錢幣會出錯，join 也送不出去（FV2G3）
+ */
+function teamInSnapshot() {
+  return Boolean(state.team && state.snap?.teams?.some((x) => x.team === state.team));
 }
 
 /** 快照的紀錄 ＋ 本機還沒送出的紀錄。還沒送出的也先算進畫面（登記後立即顯示得分） */
@@ -1843,6 +1859,8 @@ function receive(data) {
 function companionPop(before) {
   if (state.role === 'recorder' || !before || !before.records || !state.data) return;
   if (before.room?.status !== 'playing' || state.snap.room?.status !== 'playing') return;
+  // 舊的快照還沒有本組（開始後才加入）時沒有比較的基準
+  if (!before.teams?.some((x) => x.team === state.team)) return;
   const old = new Set(before.records.map((r) => r.id));
   const fresh = state.snap.records.filter((r) => !old.has(r.id) && r.team === state.team && r.kind === 'move');
   if (!fresh.length) return;
