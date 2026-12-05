@@ -308,7 +308,7 @@ export function renderBoard(block, context) {
         showSpot(spot);
         return;
       }
-      // 一起擺設時點編號：跳到以它為焦點的步驟。沒有對應的步驟時（⑨、⑫）只顯示說明
+      // 一起擺設時點編號：跳到以它為焦點的步驟。沒有對應的步驟時（神社的捐獻區、旅館）只顯示說明
       const index = steps.findIndex((step) => (step.focus ?? []).includes(spot.id));
       if (index >= 0) {
         stepIndex = index;

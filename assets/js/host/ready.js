@@ -24,6 +24,55 @@ export function joinUrl(room, customApi) {
 }
 
 /**
+ * 〔複製加入網址〕（P4-2）：無法掃描 QR Code 的電腦，由教師把加入網址貼到課程平台或班級群組。
+ * 網址很長，投影出來無法照著輸入，所以用複製的方式。按鈕 H-209，成功 H-210，失敗 H-211，文字框的屬性 H-212。
+ * getUrl 在按下時才取網址，房間碼與伺服器改變時不必重建
+ */
+function copyJoinBox(strings, getUrl) {
+  const box = el('div', 'ready-copy');
+  const button = el('button', 'btn');
+  button.type = 'button';
+  appendBilingual(button.appendChild(el('span', 'tl')), strings['H-209']);
+  const status = el('p', 'ready-copy-status');
+  status.setAttribute('role', 'status');
+  box.append(button, status);
+
+  const say = (id, isError) => {
+    status.className = isError ? 'ready-copy-status is-error' : 'ready-copy-status';
+    status.replaceChildren();
+    appendBilingual(status, strings[id]);
+  };
+
+  button.addEventListener('click', async () => {
+    const url = getUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      say('H-210', false);
+      box.querySelector('input')?.remove(); // 先前失敗時展開的文字框，成功後收起
+    } catch {
+      // 剪貼簿不可用或被拒：顯示唯讀的文字框並選取，讓教師自己複製
+      say('H-211', true);
+      let field = box.querySelector('input');
+      if (!field) {
+        field = el('input', 'ready-copy-field');
+        field.type = 'text';
+        field.readOnly = true;
+        field.lang = 'en';
+        field.spellcheck = false;
+        const updateLabel = () => field.setAttribute('aria-label', attributeText(strings['H-212']));
+        updateLabel();
+        document.addEventListener(LANG_EVENT, updateLabel);
+        box.append(field);
+      }
+      field.value = url; // value 不會被解讀為 HTML
+      field.focus();
+      field.select();
+    }
+  });
+  return box;
+}
+
+/**
  * 準備中的畫面。回傳 { panel, redraw }：redraw 在視窗大小或顯示比例改變時重畫 QR Code
  * teams 為快照的 teams（依加入的先後排列）
  */
@@ -57,7 +106,7 @@ export function readyView(strings, { room, url, teams }) {
     li.append(teamLabel(strings, t.team));
     list.append(li);
   }
-  side.append(code, lead, joinedTitle, list);
+  side.append(code, lead, copyJoinBox(strings, () => url), joinedTitle, list);
   panel.append(figure, side);
 
   function redraw() {
@@ -109,7 +158,8 @@ export function createQrDialog(strings) {
   const close = el('button', 'btn host-settings-close');
   close.type = 'button';
   appendBilingual(close.appendChild(el('span', 'tl')), strings['UI-18']);
-  side.append(code, lead, close);
+  // 遊戲中晚到、無法掃描的電腦也能用複製的網址加入
+  side.append(code, lead, copyJoinBox(strings, () => current?.url ?? ''), close);
   inner.append(title, figure, side);
   dialog.append(inner);
 

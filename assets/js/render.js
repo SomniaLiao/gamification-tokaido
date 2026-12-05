@@ -295,8 +295,15 @@ const renderers = {
   pagelink: (block, context) => {
     const href = safeInternalPath(block.href);
     if (!href || !context.strings[block.label]) throw new Error(`連結不符合規則：${block.href}`);
-    const link = element('a', 'btn btn-primary', shortText(context.strings[block.label]));
+    // 開新視窗，教師可以一邊看本頁一邊操作主控畫面（P4-2）。
+    // 文字後面接 UI-76，事先告知會開新視窗。兩種語言各自接上，雙語時每一行都有提示
+    const label = context.strings[block.label];
+    const note = context.strings['UI-76'] ?? { zh: '', ja: '' };
+    const text = { zh: `${label.zh}${note.zh}`, ja: `${label.ja}${note.ja}` };
+    const link = element('a', 'btn btn-primary', shortText(text));
     link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener'; // 新開的頁面不能反過來操作本頁
     return element('p', 'page-link', link);
   },
 };

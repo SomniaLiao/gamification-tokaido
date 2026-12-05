@@ -575,3 +575,11 @@ html[data-lang-mode="both"] .wall-title .t-ja { font-size: 1.25rem; color: inher
 .wall-counts .team-seal { font-size: 1.5rem; }
 .wall-reveal-all { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
 .wall-more { color: var(--c-kurotsurubami); font-size: 1.125rem; }
+
+/* 〔複製加入網址〕（P4-2）：無法掃描 QR Code 的電腦使用 */
+.ready-copy { display: grid; gap: 0.4rem; justify-items: start; }
+.ready-copy-status { color: var(--c-chitose); font-size: 1rem; font-weight: 700; line-height: 1.5; }
+html[data-lang-mode="both"] .ready-copy-status .t-ja { color: inherit; font-size: 0.875rem; }
+.ready-copy-status:empty { display: none; }
+.ready-copy-status.is-error { color: var(--c-kokihi); }
+.ready-copy-field { width: 100%; min-height: 44px; padding: 0 0.6rem; border: 1px solid var(--c-rikyu); border-radius: 6px; background: var(--c-gofun); font-family: var(--font-code); font-size: 0.9375rem; }
