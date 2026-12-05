@@ -3,6 +3,7 @@
 
 import { appendBilingual } from '../i18n.js';
 import { souvenirCounts } from '../game/score.js';
+import { categoryIcon } from '../cat-icon.js';
 import { PANO_KINDS } from '../game/rules.js';
 import { innPrompt } from '../prompts.js';
 import { concepts, innItems } from '../game/concepts.js';
@@ -215,13 +216,25 @@ export function edoReconcile(strings, state, team, data, { reconciled, waiting, 
     const td = el('td', 'num');
     // 數字只寫一次，類別與景色的名稱依語言顯示
     if (typeof valueText === 'string') td.textContent = valueText;
+    else if (valueText instanceof Node) td.append(valueText);
     else appendBilingual(td, valueText);
     tr.append(th, td);
     table.append(tr);
   };
   const catNames = new Map(data.souvenirs.categories.map((c) => [c.id, c.name]));
   const both = (items) => ({ zh: items.map(([name, n]) => `${name.zh} ${n}`).join('、'), ja: items.map(([name, n]) => `${name.ja} ${n}`).join('、') });
-  row(labels[0], both(data.souvenirs.categories.map((c) => [catNames.get(c.id), counts[c.id]])));
+  // 特產卡：類別名稱前加圖示（D-201 補充），學生對照桌上的卡時比較好找
+  const cats = el('span', 'recon-cats');
+  for (const c of data.souvenirs.categories) {
+    const item = el('span', 'recon-cat');
+    const icon = categoryIcon(c.id);
+    if (icon) item.append(icon);
+    const num = el('b', 'recon-cat-num');
+    num.textContent = String(counts[c.id]);
+    item.append(inline(catNames.get(c.id)), num);
+    cats.append(item);
+  }
+  row(labels[0], cats);
   const panoNames = new Map(data.locations.map((b) => [b.kind, b.title]));
   row(labels[1], both(PANO_KINDS.map((k) => [panoNames.get(k), counts[k]])));
   row(labels[2], String(counts.hotspring));

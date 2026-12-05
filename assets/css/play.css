@@ -134,6 +134,11 @@ html[data-lang-mode="both"] .choice input:checked + span .t-ja { color: inherit;
 .preview td.num { text-align: right; white-space: nowrap; }
 .gain { color: var(--c-chitose); font-weight: 700; }
 .preview-note { margin-top: 0.4rem; font-size: 0.875rem; }
+/* 對帳的特產卡：一類一行，圖示、名稱、張數三欄對齊（D-201 補充）。
+   .recon-cat 用 display: contents，讓三個子元素直接排進外層的格線 */
+.recon-cats { display: inline-grid; grid-template-columns: auto auto auto; gap: 0.3rem 0.5rem; align-items: center; text-align: left; }
+.recon-cat { display: contents; }
+.recon-cat-num { min-width: 1.5em; font-family: var(--font-code); text-align: right; }
 
 /* ---------- 得分（第 10.6.4 節） ---------- */
 .score-pop { display: flex; gap: 0.75rem; align-items: center; margin: 0.9rem 0.75rem 0; padding: 0.75rem 1rem; border-radius: 12px; background: var(--c-gofun); border: 1px solid var(--c-chitose); }
